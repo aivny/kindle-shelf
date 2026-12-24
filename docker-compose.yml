@@ -1,0 +1,15 @@
+services:
+  kindle-shelf:
+    build: .
+    container_name: kindle-shelf
+    environment:
+      - TZ=Asia/Shanghai
+      - TARGET_FORMAT=mobi
+      - SCAN_INTERVAL=5
+      - KEEP_ORIGINAL=false
+    volumes:
+      - ./data:/data
+      - ./ingest:/ingest
+    ports:
+      - "8090:8090"
+    restart: unless-stopped
