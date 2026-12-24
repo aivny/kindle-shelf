@@ -518,8 +518,6 @@ def kindle_home(
             "all_books": all_books,
             "authors": authors,
             "selected_author": author_strip,
-            "selected_tags": selected_tags,
-            "all_tags": all_tags,
             "sort": sort_mode,
             "q": q_strip,
             "page": page,
@@ -536,9 +534,12 @@ def kindle_home(
     )
 
 
-@app.get("/download/{book_id}.{ext}")
-@app.get("/download/{book_id}")
-def download_book(book_id: int, ext: str | None = None):
+@app.get("/download/{book_ref}")
+def download_book(book_ref: str):
+    id_part = book_ref.split(".", 1)[0]
+    if not id_part.isdigit():
+        return HTMLResponse("无效的书籍编号", status_code=400)
+    book_id = int(id_part)
     with db_lock:
         conn = get_conn()
         row = conn.execute("SELECT * FROM books WHERE id = ? AND status = 'ready'", (book_id,)).fetchone()
@@ -692,7 +693,7 @@ async def admin_upload(files: list[UploadFile] = File(...)):
 
     tip = f"已接收 {saved} 本书，后台正在自动处理为 Kindle 可下载格式"
     if skipped:
-        tip += f"（已跳过 {skipped} 个不支持的文件；当前轻量版支持 EPUB/MOBI/AZW/PRC/TXT/HTML）"
+        tip += f"（已跳过 {skipped} 个不支持的文件；当前支持 EPUB/AZW3/MOBI/AZW/PRC/TXT/HTML/PDF/DOCX/RTF/FB2）"
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
