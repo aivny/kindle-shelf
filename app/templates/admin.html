@@ -384,7 +384,7 @@
         <thead>
           <tr>
             <th style="width:34px;">选</th>
-            <th style="width:62px;">编号</th>
+            <th style="width:88px;">编号</th>
             <th style="min-width:240px;">书名 / 作者{% if enable_comments %} / 一句话评语{% endif %}</th>
             <th>原文件</th>
             <th>状态 / 大小</th>
@@ -395,9 +395,16 @@
           {% for book in books %}
           <tr>
             <td><input type="checkbox" class="book-chk" value="{{ book.id }}" data-title="{{ book.title }}" onchange="syncBatchState()"></td>
-            <td>№ {{ "%03d"|format(book.id) }}</td>
             <td>
-              <form method="post" action="/admin/edit/{{ book.id }}">
+              <div style="display:flex;align-items:center;gap:3px;">
+                <span style="font-size:12px;color:var(--muted);">№</span>
+                <input type="number" name="new_id" form="edit-form-{{ book.id }}" min="1" value="{{ book.id }}"
+                       style="width:58px;padding:3px 5px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;"
+                       title="修改编号后点右侧「保存」生效">
+              </div>
+            </td>
+            <td>
+              <form id="edit-form-{{ book.id }}" method="post" action="/admin/edit/{{ book.id }}">
                 <input class="edit-input" type="text" name="title" value="{{ book.title }}" placeholder="书名">
                 <input class="edit-input" type="text" name="author" value="{{ book.author }}" placeholder="作者">
                 <input type="hidden" name="tags" id="tags-val-{{ book.id }}" value="{{ book.tags }}">

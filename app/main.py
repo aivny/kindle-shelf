@@ -702,6 +702,20 @@ async def admin_upload(files: list[UploadFile] = File(...)):
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
+def sync_books_sequence(conn: sqlite3.Connection):
+    """Keep sqlite_sequence aligned with current MAX(id) so IDs roll back cleanly."""
+    try:
+        max_id = conn.execute("SELECT COALESCE(MAX(id), 0) FROM books").fetchone()[0]
+        if max_id == 0:
+            conn.execute("DELETE FROM sqlite_sequence WHERE name = 'books'")
+        else:
+            updated = conn.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'books'", (max_id,)).rowcount
+            if updated == 0:
+                conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('books', ?)", (max_id,))
+    except sqlite3.OperationalError:
+        pass
+
+
 @app.post("/admin/edit/{book_id}")
 def admin_edit(
     book_id: int,
@@ -709,35 +723,71 @@ def admin_edit(
     author: str = Form(...),
     comment: str | None = Form(None),
     tags: str | None = Form(None),
+    new_id: str | None = Form(None),
 ):
     new_author = author.strip() or "未知作者"
     ini, sk = compute_author_sort(new_author)
+    target_id = book_id
+    if new_id is not None and new_id.strip() != "":
+        if not new_id.strip().isdigit() or int(new_id.strip()) < 1:
+            return RedirectResponse(url=f"/admin?msg={quote('编号必须是大于等于 1 的整数')}", status_code=303)
+        target_id = int(new_id.strip())
+
     with db_lock:
         conn = get_conn()
+        row = conn.execute("SELECT file_name FROM books WHERE id = ?", (book_id,)).fetchone()
+        if not row:
+            conn.close()
+            return RedirectResponse(url=f"/admin?msg={quote('未找到该书籍')}", status_code=303)
+
+        new_file_name = row["file_name"] or ""
+        if target_id != book_id:
+            conflict = conn.execute("SELECT title FROM books WHERE id = ?", (target_id,)).fetchone()
+            if conflict:
+                conn.close()
+                ct = conflict["title"]
+                return RedirectResponse(
+                    url=f"/admin?msg={quote(f'编号 {target_id} 已被《{ct}》占用，请换一个编号')}",
+                    status_code=303,
+                )
+            if new_file_name:
+                old_fp = LIBRARY_DIR / new_file_name
+                if new_file_name.startswith(f"{book_id}_"):
+                    candidate_name = f"{target_id}_" + new_file_name[len(f"{book_id}_"):]
+                else:
+                    candidate_name = f"{target_id}_{sanitize_filename(title.strip() or 'book')}{Path(new_file_name).suffix}"
+                new_fp = LIBRARY_DIR / candidate_name
+                if old_fp.exists():
+                    shutil.move(str(old_fp), str(new_fp))
+                new_file_name = candidate_name
+
         clean_tags = "，".join(parse_tags(tags)) if tags is not None else None
         if comment is not None and clean_tags is not None:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ?, tags = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, comment.strip(), clean_tags, book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ?, tags = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, comment.strip(), clean_tags, book_id),
             )
         elif clean_tags is not None:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ?, tags = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, clean_tags, book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, tags = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, clean_tags, book_id),
             )
         elif comment is not None:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, comment.strip(), book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, comment.strip(), book_id),
             )
         else:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, book_id),
             )
+        if target_id != book_id:
+            sync_books_sequence(conn)
         conn.commit()
         conn.close()
-    return RedirectResponse(url=f"/admin?msg={quote('已保存修改')}", status_code=303)
+    msg = f"已保存修改（编号已改为 {target_id}）" if target_id != book_id else "已保存修改"
+    return RedirectResponse(url=f"/admin?msg={quote(msg)}", status_code=303)
 
 
 @app.post("/admin/delete/{book_id}")
@@ -746,6 +796,7 @@ def admin_delete(book_id: int):
         conn = get_conn()
         row = conn.execute("SELECT file_name FROM books WHERE id = ?", (book_id,)).fetchone()
         conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+        sync_books_sequence(conn)
         conn.commit()
         conn.close()
     if row and row["file_name"]:
@@ -773,6 +824,7 @@ def admin_batch_delete(ids: list[int] = Form(default=[])):
             f"DELETE FROM books WHERE id IN ({placeholders})",
             ids,
         )
+        sync_books_sequence(conn)
         conn.commit()
         conn.close()
     for row in rows:

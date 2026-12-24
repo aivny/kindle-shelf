@@ -99,6 +99,8 @@
     flex: 1;
     overflow: hidden;
   }
+  a.entry { display: block; text-decoration: none; color: inherit; cursor: pointer; }
+  a.entry:active { background: var(--line); }
   .entry {
     border-bottom: 1px solid var(--ink);
     padding: 7px 1px;
@@ -281,7 +283,7 @@
     <div class="masthead">
       <h1>{{ site_name }}</h1>
       <div class="masthead-links">
-        共 {{ total }} 本 · <a href="/theme/toggle?next=/">{% if theme == "dark" %}切换到浅色{% else %}切换到深色{% endif %}</a> · <a href="/admin">管理后台</a>{% if q or selected_author %} · <a href="/">清除</a>{% endif %}
+        共 {{ total }} 本 · <a href="/theme/toggle?next=/">{% if theme == "dark" %}浅色模式{% else %}深色模式{% endif %}</a> · <a href="/admin">管理后台</a>{% if q or selected_author %} · <a href="/">清除</a>{% endif %}
       </div>
     </div>
 
@@ -351,18 +353,17 @@
   <div class="list-area" id="k-list">
     {% if all_books %}
       {% for book in all_books %}
-        <div class="entry" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
+        <a class="entry" href="/download/{{ book.id }}.{{ book.ext | lower }}" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
           <div class="entry-head">
             <div class="entry-meta">
               <div class="book-title">{{ book.title }}</div>
-              <div class="book-info">[{{ book.author_initial }}] {{ book.author }} · {{ book.size }}</div>
+              <div class="book-info">[{{ book.author_initial }}] {{ book.author }}</div>
             </div>
-            <a class="dl-btn" href="/download/{{ book.id }}.{{ book.ext | lower }}">↓</a>
           </div>
           {% if enable_comments and book.comment %}
             <div class="book-comment">{{ book.comment }}</div>
           {% endif %}
-        </div>
+        </a>
       {% endfor %}
     {% else %}
       <div class="empty">
@@ -391,7 +392,6 @@
         <span class="current">第 1 / 1 页</span>
       {% endif %}
     </div>
-    <div style="margin-top:5px;font-size:11px;opacity:0.7;">点击任意书目或 ↓ 即可下载</div>
   </div>
 </div>
 
