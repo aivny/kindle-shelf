@@ -1,0 +1,61 @@
+[
+  {
+    "stepTitle": "基础与目录设置",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "请设置访问端口与丢书监控目录（绝对路径，如 /vol1/1000/kindle-ingest）。将电子书放入该目录即可自动转码入库。"
+      },
+      {
+        "type": "text",
+        "field": "KS_HTTP_PORT",
+        "label": "Web 访问端口",
+        "initValue": "8090",
+        "rules": [
+          {
+            "required": true,
+            "message": "请输入端口号"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "KS_INGEST_DIR",
+        "label": "丢书监控目录（宿主机绝对路径）",
+        "initValue": "/vol1/1000/kindle-ingest",
+        "rules": [
+          {
+            "required": true,
+            "message": "请输入飞牛上的绝对路径"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "field": "KS_TARGET_FORMAT",
+        "label": "自动转换目标格式",
+        "initValue": "mobi",
+        "options": [
+          {
+            "label": "MOBI（推荐，Kindle 浏览器直下）",
+            "value": "mobi"
+          },
+          {
+            "label": "AZW3（仅旧固件/USB 拷贝）",
+            "value": "azw3"
+          },
+          {
+            "label": "EPUB（仅 Send to Kindle/其他阅读器）",
+            "value": "epub"
+          }
+        ]
+      },
+      {
+        "type": "checkbox",
+        "field": "KS_KEEP_ORIGINAL",
+        "label": "转换后保留原文件备份（存放在 data/originals）",
+        "initValue": false
+      }
+    ]
+  }
+]

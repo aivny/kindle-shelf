@@ -1,0 +1,16 @@
+services:
+  kindle-shelf:
+    # 默认使用飞牛本地构建的镜像（无需 GHCR / Docker Hub）
+    image: kindle-shelf:1.0.0
+    pull_policy: never
+    container_name: kindle-shelf
+    environment:
+      - TZ=Asia/Shanghai
+      - SCAN_INTERVAL=5
+      - KEEP_ORIGINAL=${KS_KEEP_ORIGINAL:-false}
+    volumes:
+      - ${TRIM_PKGVAR}/data:/data
+      - ${KS_INGEST_DIR:-/vol1/1000/kindle-ingest}:/ingest
+    ports:
+      - "${KS_HTTP_PORT:-8090}:8090"
+    restart: unless-stopped

@@ -1,0 +1,22 @@
+{
+  "data-share": {
+    "shares": [
+      {
+        "name": "kindle-shelf",
+        "permission": {
+          "rw": [
+            "kindle-shelf"
+          ]
+        }
+      }
+    ]
+  },
+  "docker-project": {
+    "projects": [
+      {
+        "name": "kindle-shelf",
+        "path": "docker"
+      }
+    ]
+  }
+}

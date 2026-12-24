@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ site_name }} · 管理后台</title>
+<style>
+  :root {
+    --paper: #faf8f3;
+    --card: #fffefb;
+    --ink: #1e1c1a;
+    --muted: #625d55;
+    --rule: #d8d1c5;
+    --accent: #5b2323;
+    --accent-dark: #431818;
+    --accent-text: #fffefb;
+    --ok-bg: #eef5f0;
+    --ok-text: #1f4d36;
+    --err-bg: #f9eeee;
+    --err-text: #7a2323;
+    --warn-bg: #f8f2e4;
+    --warn-text: #6d4f16;
+    --code-bg: #efeae0;
+  }
+  body.dark {
+    --paper: #171614;
+    --card: #1f1d1a;
+    --ink: #ece6db;
+    --muted: #a69d8f;
+    --rule: #3a352f;
+    --accent: #9f4b4b;
+    --accent-dark: #b65c5c;
+    --accent-text: #fffefb;
+    --ok-bg: #193024;
+    --ok-text: #8ad1a9;
+    --err-bg: #361d1d;
+    --err-text: #e69d9d;
+    --warn-bg: #332a18;
+    --warn-text: #e5c687;
+    --code-bg: #2c2924;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    background: var(--paper);
+    color: var(--ink);
+    margin: 0;
+    padding: 24px 18px 44px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  .masthead {
+    border-top: 3px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    padding: 14px 0 12px;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .masthead-sub {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin: 0 0 4px 0;
+  }
+  .masthead h1 { margin: 0; font-size: 25px; letter-spacing: 1.5px; }
+  .sub-rule { border-top: 1px solid var(--ink); margin-bottom: 18px; }
+  .btn {
+    display: inline-block;
+    padding: 7px 14px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn-light { background: var(--card); color: var(--ink); border-color: var(--ink); }
+  .btn-danger {
+    background: var(--card);
+    color: var(--err-text);
+    border-color: var(--err-text);
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    letter-spacing: 0.8px;
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 7px;
+  }
+  .notice {
+    padding: 10px 14px;
+    background: var(--ok-bg);
+    color: var(--ok-text);
+    border-left: 3px solid var(--ok-text);
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .setting-item {
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .setting-item label { font-size: 13px; font-weight: 700; }
+  .setting-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .text-input {
+    flex: 1;
+    min-width: 140px;
+    padding: 7px 10px;
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink);
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    font-size: 13px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-box {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-top: 2px solid var(--ink);
+    padding: 13px 15px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); }
+  .stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .upload-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  input[type="file"] {
+    flex: 1; min-width: 220px; padding: 8px 10px;
+    border: 1px dashed var(--muted); background: var(--paper);
+    color: var(--ink); font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif; font-size: 13px;
+  }
+  .filter-bar {
+    margin: 10px 0 8px; padding: 8px 12px; background: var(--paper);
+    border: 1px solid var(--rule); font-size: 13px; line-height: 2;
+  }
+  .pill-link {
+    display: inline-block; padding: 1px 8px; margin: 0 4px 2px 0;
+    border: 1px solid var(--rule); background: var(--card);
+    color: var(--ink); text-decoration: none; font-size: 12px;
+  }
+  .pill-link.active {
+    background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+  }
+  .batch-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 10px; margin: 8px 0;
+    padding: 8px 12px; background: var(--paper); border: 1px solid var(--rule); font-size: 13px;
+  }
+  .batch-bar label { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  th, td {
+    text-align: left; padding: 10px 8px;
+    border-bottom: 1px solid var(--rule); vertical-align: top;
+  }
+  th { font-size: 12px; color: var(--muted); border-bottom: 1.5px solid var(--ink); }
+  .badge { display: inline-block; padding: 1px 7px; font-size: 12px; border: 1px solid currentColor; }
+  .b-ready { background: var(--ok-bg); color: var(--ok-text); }
+  .b-conv { background: var(--warn-bg); color: var(--warn-text); }
+  .b-err { background: var(--err-bg); color: var(--err-text); }
+  .edit-input {
+    width: 100%; padding: 5px 8px; font-size: 13px; font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    border: 1px solid var(--rule); background: var(--paper); color: var(--ink); margin-bottom: 5px;
+  }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0 0; }
+  .table-scroll { overflow-x: auto; }
+  code { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; background: var(--code-bg); padding: 1px 5px; }
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(15, 14, 13, 0.62);
+    display: none; align-items: center; justify-content: center; z-index: 200; padding: 16px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal-box {
+    background: var(--card); border: 2px solid var(--ink); max-width: 440px; width: 100%;
+    padding: 20px 22px; box-shadow: 0 18px 40px rgba(0,0,0,0.3);
+  }
+  .modal-box h3 { margin: 0 0 8px 0; font-size: 18px; color: var(--err-text); }
+  .modal-box p { margin: 0 0 12px 0; font-size: 14px; }
+  .modal-list {
+    margin: 0 0 16px 0; padding: 8px 12px; max-height: 140px; overflow-y: auto;
+    background: var(--paper); border: 1px solid var(--rule); font-size: 13px; color: var(--muted);
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .tag-chips {
+    display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px;
+  }
+  .tag-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 7px; font-size: 11px;
+    border: 1px solid var(--ink); background: var(--paper); color: var(--ink);
+  }
+  .tag-chip button {
+    border: none; background: transparent; color: var(--err-text);
+    font-weight: bold; cursor: pointer; padding: 0; font-size: 12px; line-height: 1;
+  }
+  .tag-add-row {
+    display: flex; gap: 4px; align-items: center; margin-bottom: 5px;
+  }
+  .tag-add-row input {
+    flex: 1; min-width: 90px; padding: 4px 7px; font-size: 12px;
+    font-family: inherit; border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
+  }
+  .tag-suggest {
+    display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px;
+  }
+  .tag-suggest button {
+    padding: 0 5px; font-size: 11px; font-family: inherit;
+    border: 1px dashed var(--muted); background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .tag-suggest button:hover { border-color: var(--ink); color: var(--ink); }
+</style>
+</head>
+<body class="{% if theme == 'dark' %}dark{% endif %}">
+<div class="wrap">
+  <div class="masthead">
+    <div>
+      <p class="masthead-sub">Personal Library · Admin</p>
+      <h1>{{ site_name }} · 管理后台</h1>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn btn-light" href="/admin">刷新</a>
+      <a class="btn" href="/">返回书库</a>
+    </div>
+  </div>
+  <div class="sub-rule"></div>
+
+  {% if msg %}
+    <div class="notice">{{ msg }}</div>
+  {% endif %}
+
+  <div class="card">
+    <h2>站点与显示设置</h2>
+    <div class="settings-grid">
+      <div class="setting-item">
+        <label>自定义网站名称</label>
+        <form method="post" action="/admin/settings/site" class="setting-row">
+          <input class="text-input" type="text" name="site_name" maxlength="30" value="{{ site_name }}" placeholder="如：我的书架">
+          <button type="submit" class="btn">保存</button>
+        </form>
+        <p class="hint">同步显示在后台标题、Kindle 端标题和浏览器标签。</p>
+      </div>
+
+      <div class="setting-item">
+        <label>深色 / 浅色</label>
+        <div class="setting-row">
+          <form method="post" action="/admin/settings/theme">
+            <input type="hidden" name="theme" value="light">
+            <button type="submit" class="btn {% if theme != 'light' %}btn-light{% endif %}">浅色</button>
+          </form>
+          <form method="post" action="/admin/settings/theme">
+            <input type="hidden" name="theme" value="dark">
+            <button type="submit" class="btn {% if theme != 'dark' %}btn-light{% endif %}">深色</button>
+          </form>
+        </div>
+        <p class="hint">同时作用于管理后台和 Kindle 端。</p>
+      </div>
+
+      <div class="setting-item">
+        <label>一句话评语</label>
+        <div class="setting-row">
+          {% if enable_comments %}
+            <span class="badge b-ready">已开启</span>
+          {% else %}
+            <span class="badge b-err">已关闭</span>
+          {% endif %}
+          <form method="post" action="/admin/settings/comments">
+            <input type="hidden" name="enabled" value="{% if enable_comments %}0{% else %}1{% endif %}">
+            <button type="submit" class="btn btn-light">{% if enable_comments %}关闭{% else %}开启{% endif %}</button>
+          </form>
+        </div>
+        <p class="hint">关闭后 Kindle 端不显示评语，每页可显示更多书。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box"><div class="stat-label">可下载</div><div class="stat-value">{{ ready_count }}</div></div>
+    <div class="stat-box"><div class="stat-label">转换失败</div><div class="stat-value">{{ error_count }}</div></div>
+    <div class="stat-box"><div class="stat-label">目标格式</div><div class="stat-value">{{ target_format }}</div></div>
+    <div class="stat-box">
+      <div class="stat-label">后台状态</div>
+      <div class="stat-value" style="font-size:15px;margin-top:8px;font-weight:600;">
+        {% if converter_status.busy %}转换中：{{ converter_status.current_file }}{% else %}空闲{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>上传图书</h2>
+    <p class="hint">也支持把电子书直接放进监控目录（容器内 <code>{{ ingest_dir }}</code>），后台会自动转成 <b>{{ target_format }}</b> 并入库。当前轻量版支持：<code>.epub</code>、<code>.mobi</code>、<code>.azw</code>、<code>.prc</code>、<code>.txt</code>、<code>.html</code>、<code>.htm</code>。</p>
+    <form method="post" action="/admin/upload" enctype="multipart/form-data">
+      <div class="upload-row">
+        <input type="file" name="files" multiple required accept=".epub,.mobi,.azw,.prc,.txt,.html,.htm">
+        <button class="btn" type="submit">上传并转换</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>图书列表（共 {{ total_count }} 本）</h2>
+    <div class="filter-bar">
+      <div>
+        <strong>排序：</strong>
+        <a class="pill-link {% if sort == 'newest' %}active{% endif %}" href="/admin?sort=newest{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">最新收录</a>
+        <a class="pill-link {% if sort == 'author' %}active{% endif %}" href="/admin?sort=author{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">按作者首字母</a>
+        <a class="pill-link {% if sort == 'title' %}active{% endif %}" href="/admin?sort=title{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">按书名</a>
+      </div>
+      {% if authors %}
+      <div>
+        <strong>作者：</strong>
+        <a class="pill-link {% if not selected_author %}active{% endif %}" href="/admin?sort={{ sort }}">全部</a>
+        {% for a in authors %}
+          <a class="pill-link {% if selected_author == a.name %}active{% endif %}" href="/admin?sort={{ sort }}&author={{ a.name | urlencode }}">{{ a.initial }}·{{ a.name }}({{ a.count }})</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if all_tags %}
+      <div>
+        <strong>标签（可多选）：</strong>
+        <a class="pill-link {% if not selected_tags %}active{% endif %}" href="/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">全部</a>
+        {% for t in all_tags %}
+          {% if t.name in selected_tags %}
+            {% set rem = selected_tags | reject("equalto", t.name) | list %}
+            <a class="pill-link active" href="/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if rem %}&tag={{ rem | join(',') | urlencode }}{% endif %}">{{ t.name }}({{ t.count }}) ×</a>
+          {% else %}
+            {% set add = selected_tags + [t.name] %}
+            <a class="pill-link" href="/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}&tag={{ add | join(',') | urlencode }}">{{ t.name }}({{ t.count }})</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="batch-bar">
+      <label><input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)"> 全选本页（已选 <strong id="selected-count">0</strong> 本）</label>
+      <button type="button" class="btn btn-danger" id="batch-del-btn" disabled onclick="openBatchDeleteModal()">批量删除</button>
+    </div>
+    <form id="batch-del-form" method="post" action="/admin/batch-delete" style="display:none;"></form>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:34px;">选</th>
+            <th style="width:62px;">编号</th>
+            <th style="min-width:240px;">书名 / 作者{% if enable_comments %} / 一句话评语{% endif %}</th>
+            <th>原文件</th>
+            <th>状态 / 大小</th>
+            <th style="width:120px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for book in books %}
+          <tr>
+            <td><input type="checkbox" class="book-chk" value="{{ book.id }}" data-title="{{ book.title }}" onchange="syncBatchState()"></td>
+            <td>№ {{ "%03d"|format(book.id) }}</td>
+            <td>
+              <form method="post" action="/admin/edit/{{ book.id }}">
+                <input class="edit-input" type="text" name="title" value="{{ book.title }}" placeholder="书名">
+                <input class="edit-input" type="text" name="author" value="{{ book.author }}" placeholder="作者">
+                <input type="hidden" name="tags" id="tags-val-{{ book.id }}" value="{{ book.tags }}">
+                <div class="tag-chips" id="tag-chips-{{ book.id }}">
+                  {% for t in book.tag_list %}
+                    <span class="tag-chip">{{ t }}<button type="button" onclick="removeTag({{ book.id }}, '{{ t }}')">×</button></span>
+                  {% endfor %}
+                </div>
+                <div class="tag-add-row">
+                  <input type="text" id="tag-in-{{ book.id }}" placeholder="输入标签（回车或点+添加）" onkeydown="if(event.key==='Enter'){event.preventDefault();addTagFromInput({{ book.id }});}">
+                  <button type="button" class="btn btn-light" style="padding:3px 8px;font-size:12px;" onclick="addTagFromInput({{ book.id }})">+</button>
+                </div>
+                {% if all_tags %}
+                <div class="tag-suggest">
+                  {% for t in all_tags[:8] %}
+                    <button type="button" onclick="addTag({{ book.id }}, '{{ t.name }}')">+{{ t.name }}</button>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if enable_comments %}
+                  <input class="edit-input" type="text" name="comment" value="{{ book.comment }}" placeholder="一句话评语（显示在 Kindle 端）" maxlength="120">
+                {% endif %}
+                <button class="btn btn-light" style="padding:3px 10px;font-size:12px;" type="submit">保存</button>
+              </form>
+            </td>
+            <td>
+              <div style="word-break:break-all;">{{ book.source_name }}</div>
+              <div class="hint">{{ book.created_at }}</div>
+            </td>
+            <td>
+              {% if book.status == 'ready' %}
+                <span class="badge b-ready">已就绪</span>
+                <div class="hint">{{ book.size }}</div>
+              {% elif book.status == 'converting' %}
+                <span class="badge b-conv">转换中</span>
+              {% else %}
+                <span class="badge b-err">失败</span>
+                <div class="hint" style="color:var(--err-text);max-width:220px;word-break:break-all;">{{ book.error_msg }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {% if book.status == 'ready' %}
+                <a class="btn btn-light" style="padding:4px 10px;font-size:13px;margin-bottom:6px;" href="/download/{{ book.id }}.{{ target_format | lower }}">下载</a>
+              {% endif %}
+              <form method="post" action="/admin/delete/{{ book.id }}" onsubmit="return confirm('确认删除这本书吗？');">
+                <button class="btn btn-danger" type="submit">删除</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">暂无图书，请上传或放进监控目录。</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="admin-pager" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 2px 0;margin-top:8px;border-top:1px solid var(--rule);font-size:13px;">
+      <form method="get" action="/admin" style="display:inline-flex;align-items:center;gap:6px;">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        {% if selected_author %}<input type="hidden" name="author" value="{{ selected_author }}">{% endif %}
+        {% if selected_tags %}<input type="hidden" name="tag" value="{{ selected_tags | join(',') }}">{% endif %}
+        <span>每页</span>
+        <select name="per_page" onchange="this.form.submit()" style="padding:3px 6px;border:1px solid var(--rule);background:var(--card);color:var(--ink);">
+          <option value="10" {% if per_page == 10 %}selected{% endif %}>10 本</option>
+          <option value="20" {% if per_page == 20 %}selected{% endif %}>20 本</option>
+          <option value="50" {% if per_page == 50 %}selected{% endif %}>50 本</option>
+        </select>
+      </form>
+      <div style="display:inline-flex;align-items:center;gap:8px;">
+        {% if page > 1 %}
+          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="/admin?page={{ page - 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">上一页</a>
+        {% endif %}
+        <span>第 {{ page }} / {{ total_pages }} 页</span>
+        {% if page < total_pages %}
+          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="/admin?page={{ page + 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">下一页</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="del-modal">
+  <div class="modal-box">
+    <h3>确认批量删除</h3>
+    <p id="del-modal-text">即将永久删除以下图书（含对应文件），操作无法撤销：</p>
+    <div class="modal-list" id="del-modal-list"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-light" onclick="closeBatchDeleteModal()">取消</button>
+      <button type="button" class="btn" style="background:#7a2323;border-color:#7a2323;" onclick="confirmBatchDelete()">确认删除</button>
+    </div>
+  </div>
+</div>
+<script>
+  function getChecked() { return Array.from(document.querySelectorAll('.book-chk:checked')); }
+  function syncBatchState() {
+    var all = document.querySelectorAll('.book-chk');
+    var checked = getChecked();
+    document.getElementById('selected-count').textContent = checked.length;
+    document.getElementById('batch-del-btn').disabled = checked.length === 0;
+    var selAll = document.getElementById('select-all');
+    if (selAll) selAll.checked = all.length > 0 && checked.length === all.length;
+  }
+  function toggleSelectAll(flag) {
+    document.querySelectorAll('.book-chk').forEach(function (cb) { cb.checked = flag; });
+    syncBatchState();
+  }
+  function openBatchDeleteModal() {
+    var checked = getChecked();
+    if (!checked.length) return;
+    document.getElementById('del-modal-text').textContent = '即将永久删除 ' + checked.length + ' 本书（含对应文件），操作无法撤销：';
+    document.getElementById('del-modal-list').innerHTML = checked.map(function (cb) {
+      return '<div>· 《' + cb.dataset.title + '》</div>';
+    }).join('');
+    document.getElementById('del-modal').classList.add('open');
+  }
+  function closeBatchDeleteModal() { document.getElementById('del-modal').classList.remove('open'); }
+  function confirmBatchDelete() {
+    var checked = getChecked();
+    var form = document.getElementById('batch-del-form');
+    form.innerHTML = '';
+    checked.forEach(function (cb) {
+      var inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = 'ids'; inp.value = cb.value;
+      form.appendChild(inp);
+    });
+    form.submit();
+  }
+
+  function splitTagStr(raw) {
+    if (!raw) return [];
+    return raw.split(/[,，、;；\s]+/).map(function (s) { return s.trim(); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+  }
+  function renderTagChips(id, list) {
+    var box = document.getElementById('tag-chips-' + id);
+    var hidden = document.getElementById('tags-val-' + id);
+    if (!box || !hidden) return;
+    hidden.value = list.join('，');
+    box.innerHTML = list.map(function (t) {
+      return '<span class="tag-chip">' + t + '<button type="button" onclick="removeTag(' + id + ', '' + t.replace(/'/g, "\\'") + '')">×</button></span>';
+    }).join('');
+  }
+  function addTag(id, raw) {
+    var hidden = document.getElementById('tags-val-' + id);
+    if (!hidden) return;
+    var cur = splitTagStr(hidden.value);
+    var news = splitTagStr(raw);
+    news.forEach(function (t) { if (cur.indexOf(t) === -1) cur.push(t); });
+    renderTagChips(id, cur);
+  }
+  function addTagFromInput(id) {
+    var inp = document.getElementById('tag-in-' + id);
+    if (!inp || !inp.value.trim()) return;
+    addTag(id, inp.value);
+    inp.value = '';
+  }
+  function removeTag(id, target) {
+    var hidden = document.getElementById('tags-val-' + id);
+    if (!hidden) return;
+    var next = splitTagStr(hidden.value).filter(function (t) { return t !== target; });
+    renderTagChips(id, next);
+  }
+</script>
+</body>
+</html>
