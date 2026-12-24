@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ site_name }}</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --ink: #000000;
+  }
+  body.dark {
+    --bg: #121212;
+    --ink: #eae6dc;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    line-height: 1.4;
+  }
+  .page {
+    padding: 10px 14px 8px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .top { flex-shrink: 0; }
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    padding: 6px 2px 5px;
+    margin-bottom: 6px;
+  }
+  .masthead h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 1.5px;
+  }
+  .masthead-links {
+    font-size: 12px;
+  }
+  .masthead-links a {
+    color: var(--ink);
+    text-decoration: underline;
+    font-weight: bold;
+  }
+  .search-form {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .search-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 14px;
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .btn {
+    padding: 5px 12px;
+    font-size: 13px;
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    font-weight: bold;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .filter-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    border-bottom: 1px solid var(--ink);
+    padding: 3px 0 6px;
+    margin-bottom: 2px;
+  }
+  .filter-select {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .list-area {
+    flex: 1;
+    overflow: hidden;
+  }
+  .entry {
+    border-bottom: 1px solid var(--ink);
+    padding: 7px 1px;
+  }
+  .entry-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .entry-meta {
+    flex: 1;
+    min-width: 0;
+  }
+  .book-title {
+    font-size: 16px;
+    font-weight: bold;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .book-info {
+    font-size: 12px;
+    margin: 1px 0 0 0;
+    opacity: 0.88;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .book-comment {
+    margin: 3px 0 0 0;
+    padding: 1px 0 1px 7px;
+    border-left: 2px solid var(--ink);
+    font-size: 12px;
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dl-btn {
+    flex-shrink: 0;
+    display: inline-block;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    font-weight: bold;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+    text-decoration: none;
+  }
+  .empty {
+    padding: 28px 10px;
+    text-align: center;
+    font-size: 14px;
+  }
+  .bottom {
+    flex-shrink: 0;
+    border-top: 1px solid var(--ink);
+    padding-top: 7px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .pager a, .pager span, .pager button {
+    display: inline-block;
+    padding: 4px 10px;
+    margin: 0 3px;
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    text-decoration: none;
+    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .pager .current {
+    background: var(--ink);
+    color: var(--bg);
+    font-weight: bold;
+  }
+  .hidden { display: none !important; }
+
+  .tab-bar {
+    display: flex;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: 7px;
+  }
+  .tab-item {
+    flex: 1;
+    text-align: center;
+    padding: 6px 0;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+    opacity: 0.6;
+  }
+  .tab-item.active {
+    border-bottom-color: var(--ink);
+    opacity: 1;
+  }
+  .tag-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 5px;
+    padding: 1px 0 6px;
+    margin-bottom: 2px;
+  }
+  .tag-pill {
+    flex-shrink: 0;
+    display: inline-block;
+    padding: 2px 7px;
+    font-size: 11px;
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .tag-pill.active {
+    background: var(--ink);
+    color: var(--bg);
+    font-weight: bold;
+  }
+  .stats-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  .stat-card {
+    border: 1.5px solid var(--ink);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .stat-card h3 {
+    margin: 0 0 8px 0;
+    padding-bottom: 5px;
+    font-size: 14px;
+    border-bottom: 1px solid var(--ink);
+    letter-spacing: 0.5px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 4px 0;
+    border-bottom: 1px dotted #999;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .dist-bar {
+    display: flex;
+    width: 100%;
+    height: 18px;
+    border: 1px solid var(--ink);
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .dist-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: bold;
+    background: var(--ink);
+    color: var(--bg);
+    border-right: 1px solid var(--bg);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .dist-seg:last-child { border-right: none; }
+  .dist-legend { font-size: 11px; line-height: 1.6; }
+  .dist-legend span { margin-right: 8px; display: inline-block; }
+</style>
+</head>
+<body class="{% if theme == 'dark' %}dark{% endif %}">
+<div class="page" id="page-root">
+  <div class="top" id="k-top">
+    <div class="masthead">
+      <h1>{{ site_name }}</h1>
+      <div class="masthead-links">
+        共 {{ total }} 本 · <a href="/theme/toggle?next=/">{% if theme == "dark" %}切换到浅色{% else %}切换到深色{% endif %}</a> · <a href="/admin">管理后台</a>{% if q or selected_author %} · <a href="/">清除</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}">书架</a>
+      <a class="tab-item {% if active_tab == 'stats' %}active{% endif %}" href="/?tab=stats">统计</a>
+    </div>
+
+    {% if active_tab == 'shelf' %}
+    <form class="search-form" method="get" action="/" id="search-form">
+      <input type="hidden" name="sort" value="{{ sort }}">
+      {% if selected_author %}<input type="hidden" name="author" value="{{ selected_author }}">{% endif %}
+      <input type="text" name="q" value="{{ q }}" placeholder="搜索书名或作者…">
+      <button class="btn" type="submit">搜索</button>
+    </form>
+
+    <form class="filter-bar" method="get" action="/" id="filter-form">
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      <select class="filter-select" name="sort" onchange="this.form.submit()">
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>排序：最新收录</option>
+        <option value="author" {% if sort == 'author' %}selected{% endif %}>排序：作者首字母</option>
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>排序：书名</option>
+      </select>
+      <select class="filter-select" name="author" onchange="this.form.submit()">
+        <option value="" {% if not selected_author %}selected{% endif %}>作者：全部</option>
+        {% for a in authors %}
+          <option value="{{ a.name }}" {% if selected_author == a.name %}selected{% endif %}>{{ a.initial }} · {{ a.name }} ({{ a.count }})</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% if stats.tag_dist %}
+    <div class="tag-bar">
+      <a class="tag-pill {% if not selected_tag %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}">全部</a>
+      {% for t in stats.tag_dist %}
+        <a class="tag-pill {% if selected_tag == t.name %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}&tag={{ t.name | urlencode }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }})</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  {% if active_tab == 'stats' %}
+  <div class="stats-wrap">
+    <div class="stat-card">
+      <h3>概览</h3>
+      <div class="stat-row"><span>总书数</span><strong>{{ stats.total_books }} 本</strong></div>
+      <div class="stat-row"><span>总大小</span><strong>{{ stats.total_size }}</strong></div>
+    </div>
+    <div class="stat-card">
+      <h3>标签分类</h3>
+      {% for t in stats.tag_dist %}
+        <div class="stat-row"><span>{{ t.name }}</span><strong>{{ t.count }} ({{ t.pct }}%)</strong></div>
+      {% else %}
+        <div class="stat-row"><span>暂无数据</span><strong>—</strong></div>
+      {% endfor %}
+    </div>
+    <div class="stat-card">
+      <h3>最近添加</h3>
+      {% for r in stats.recent_books %}
+        <div class="stat-row"><span>{{ r.title }}</span><span>{{ r.date }}</span></div>
+      {% else %}
+        <div class="stat-row"><span>暂无数据</span><span>—</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="list-area" id="k-list">
+    {% if all_books %}
+      {% for book in all_books %}
+        <div class="entry" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
+          <div class="entry-head">
+            <div class="entry-meta">
+              <div class="book-title">{{ book.title }}</div>
+              <div class="book-info">[{{ book.author_initial }}] {{ book.author }} · {{ book.size }}</div>
+            </div>
+            <a class="dl-btn" href="/download/{{ book.id }}.{{ book.ext | lower }}">↓</a>
+          </div>
+          {% if enable_comments and book.comment %}
+            <div class="book-comment">{{ book.comment }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">
+        {% if q %}
+          没有找到包含“{{ q }}”的书。
+        {% else %}
+          书库为空，请在电脑端打开 <a href="/admin" style="color:var(--ink);font-weight:bold;">管理后台</a> 上传，或把书放进监控目录。
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  {% endif %}
+
+  <div class="bottom" id="k-bottom" {% if active_tab == "stats" %}style="display:none;"{% endif %}>
+    <div class="pager" id="k-pager">
+      {% if total_pages > 1 %}
+        {% if page > 1 %}
+          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">上一页</a>
+        {% endif %}
+        <span class="current">第 {{ page }} / {{ total_pages }} 页</span>
+        {% if page < total_pages %}
+          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">下一页</a>
+        {% endif %}
+      {% else %}
+        <span class="current">第 1 / 1 页</span>
+      {% endif %}
+    </div>
+    <div style="margin-top:5px;font-size:11px;opacity:0.7;">点击任意书目或 ↓ 即可下载</div>
+  </div>
+</div>
+
+<!-- Lightweight ES5 auto-pagination using real window.innerHeight (compatible with older Kindle browsers) -->
+<script>
+(function () {
+  var listEl = document.getElementById("k-list");
+  var topEl = document.getElementById("k-top");
+  var botEl = document.getElementById("k-bottom");
+  var pagerEl = document.getElementById("k-pager");
+  if (!listEl || !topEl || !botEl || !pagerEl) return;
+
+  var items = [];
+  var nodes = listEl.getElementsByClassName("entry");
+  for (var i = 0; i < nodes.length; i++) { items.push(nodes[i]); }
+  if (!items.length) return;
+
+  var pages = [];
+  var curPage = 0;
+
+  function computePages() {
+    var vh = window.innerHeight || document.documentElement.clientHeight || 600;
+    var avail = vh - topEl.offsetHeight - botEl.offsetHeight - 24;
+    if (avail < 80) avail = 80;
+
+    // Make all items measurable without scrolling
+    for (var i = 0; i < items.length; i++) {
+      items[i].className = "entry";
+    }
+    pages = [];
+    var bucket = [];
+    var used = 0;
+    for (var j = 0; j < items.length; j++) {
+      var h = items[j].offsetHeight;
+      if (bucket.length > 0 && used + h > avail) {
+        pages.push(bucket);
+        bucket = [items[j]];
+        used = h;
+      } else {
+        bucket.push(items[j]);
+        used += h;
+      }
+    }
+    if (bucket.length) pages.push(bucket);
+    if (curPage >= pages.length) curPage = pages.length - 1;
+    if (curPage < 0) curPage = 0;
+    renderPage();
+  }
+
+  function renderPage() {
+    for (var i = 0; i < items.length; i++) {
+      items[i].className = "entry hidden";
+    }
+    var active = pages[curPage] || [];
+    for (var j = 0; j < active.length; j++) {
+      active[j].className = "entry";
+    }
+    var html = "";
+    if (pages.length > 1) {
+      if (curPage > 0) html += '<button type="button" id="p-prev">上一页</button>';
+      html += '<span class="current">第 ' + (curPage + 1) + ' / ' + pages.length + ' 页</span>';
+      if (curPage < pages.length - 1) html += '<button type="button" id="p-next">下一页</button>';
+    } else {
+      html = '<span class="current">第 1 / 1 页</span>';
+    }
+    pagerEl.innerHTML = html;
+    var prevBtn = document.getElementById("p-prev");
+    var nextBtn = document.getElementById("p-next");
+    if (prevBtn) prevBtn.onclick = function () { curPage--; renderPage(); };
+    if (nextBtn) nextBtn.onclick = function () { curPage++; renderPage(); };
+  }
+
+  // Apply height clamp so Kindle browser never scrolls
+  document.getElementById("page-root").style.height = (window.innerHeight || document.documentElement.clientHeight || 600) + "px";
+  computePages();
+
+  if (window.addEventListener) {
+    window.addEventListener("resize", function () {
+      document.getElementById("page-root").style.height = (window.innerHeight || document.documentElement.clientHeight || 600) + "px";
+      computePages();
+    });
+  }
+})();
+</script>
+</body>
+</html>
