@@ -241,16 +241,25 @@ def txt_to_html(txt_path: Path, title: str, author: str, out_html: Path) -> Path
 
 
 def run_calibre_convert(input_path: Path, output_path: Path, title: str = "", author: str = ""):
-    """Run Calibre ebook-convert CLI to produce TARGET_FORMAT (mobi / azw3 / epub, etc.)."""
+    """Run Calibre ebook-convert CLI to produce high-fidelity TARGET_FORMAT (dual MOBI6+KF8 / AZW3 / EPUB)."""
     ec = shutil.which("ebook-convert")
     if not ec:
         raise RuntimeError("容器内未找到 ebook-convert，请确认镜像已安装 calibre")
-    cmd = [ec, str(input_path), str(output_path)]
+    cmd = [ec, str(input_path), str(output_path), "--output-profile", "tablet"]
+    out_ext = output_path.suffix.lower()
+    if out_ext == ".mobi":
+        # Default Calibre writes legacy MOBI6 only, which strips CSS, headings, and breaks TOC.
+        # 'both' produces joint MOBI6+KF8 like kindlegen.
+        cmd += ["--mobi-file-type", "both", "--toc-title", "目录"]
+    elif out_ext in (".azw3", ".epub"):
+        cmd += ["--toc-title", "目录"]
     if title:
         cmd += ["--title", title]
     if author and author != "未知作者":
         cmd += ["--authors", author]
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    env = os.environ.copy()
+    env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
     if res.returncode != 0 or not output_path.exists() or output_path.stat().st_size == 0:
         err_tail = ((res.stdout or "") + "\n" + (res.stderr or "")).strip()[-500:]
         raise RuntimeError(err_tail or f"ebook-convert 转换失败（exit={res.returncode}）")
@@ -624,10 +633,6 @@ def admin_home(
 
     books = []
     for r in page_rows:
-        if r["status"] == "ready":
-            ready_count += 1
-        elif r["status"] == "error":
-            error_count += 1
         books.append({
             "id": r["id"],
             "title": r["title"],

@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     INGEST_DIR=/ingest \
     TARGET_FORMAT=mobi \
     SCAN_INTERVAL=5 \
-    KEEP_ORIGINAL=false
+    KEEP_ORIGINAL=false \
+    QT_QPA_PLATFORM=offscreen
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     calibre \
