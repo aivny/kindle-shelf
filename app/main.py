@@ -549,6 +549,23 @@ def kindle_home(
         offset = (page - 1) * per_page
     rows = all_rows[offset:offset + per_page]
 
+    # Step 4: Compute dynamic shelf tag facets from current filtered subset (hide 0-intersection tags, update live counts)
+    facet_tag_counts: dict[str, int] = {}
+    for r in all_rows:
+        b_tags = set(parse_tags(r["tags"] or ""))
+        if not b_tags:
+            b_tags.add("未分类")
+        for t in b_tags:
+            facet_tag_counts[t] = facet_tag_counts.get(t, 0) + 1
+    # Keep currently selected tags visible so users can always deselect them
+    for st in selected_tags:
+        if st not in facet_tag_counts:
+            facet_tag_counts[st] = 0
+    shelf_tags = [
+        {"name": k, "count": v}
+        for k, v in sorted(facet_tag_counts.items(), key=lambda x: (-x[1], x[0]))
+    ]
+
     # Compute library stats & tag counts
     total_ready_count = len(stats_rows)
     total_bytes = sum((r["file_size"] or 0) for r in stats_rows)
@@ -627,7 +644,9 @@ def kindle_home(
             "enable_comments": get_setting("enable_comments", "1") == "1",
             "site_name": get_setting("site_name", "我的书库"),
             "theme": get_setting("theme", "light"),
+            "lang": get_setting("lang", "zh"),
             "selected_tags": selected_tags,
+            "shelf_tags": shelf_tags,
             "selected_tag": selected_tags[0] if selected_tags else "",
             "active_tab": active_tab,
             "stats": stats,
@@ -766,6 +785,7 @@ def admin_home(
             "enable_comments": get_setting("enable_comments", "1") == "1",
             "site_name": get_setting("site_name", "我的书库"),
             "theme": get_setting("theme", "light"),
+            "lang": get_setting("lang", "zh"),
             "base_prefix": get_base_prefix(request),
         },
     )
@@ -1111,6 +1131,15 @@ def admin_update_theme(theme: str = Form("light")):
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
+
+
+
+@app.post("/admin/settings/lang")
+def admin_update_lang(lang: str = Form("zh")):
+    val = "en" if lang == "en" else "zh"
+    set_setting("lang", val)
+    tip = "Language switched to English" if val == "en" else "已切换为中文"
+    return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
 @app.get("/theme/toggle")

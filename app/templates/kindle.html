@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="{{ theme }}">
+<html lang="{{ 'en' if lang == 'en' else 'zh-CN' }}" data-theme="{{ theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
@@ -353,33 +353,34 @@
     <div class="top-bar">
       <div class="header-row">
         <div class="site-title">{{ site_name }}</div>
-        <a class="theme-icon-btn" href="/theme/toggle?next=/" aria-label="切换深浅色模式" title="{% if theme == "dark" %}浅色模式{% else %}深色模式{% endif %}">
+        <a class="theme-icon-btn" href="/theme/toggle?next=/" aria-label="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" title="{% if lang == 'en' %}{% if theme == 'dark' %}Light mode{% else %}Dark mode{% endif %}{% else %}{% if theme == 'dark' %}浅色模式{% else %}深色模式{% endif %}{% endif %}">
           {% if theme == "dark" %}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>{% else %}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>{% endif %}
         </a>
       </div>
       <div class="meta-pills">
-        <span class="meta-pill">{{ stats.total_books }} 本</span>
+        <span class="meta-pill">{{ stats.total_books }} {{ 'books' if lang == 'en' else '本' }}</span>
         {% if q or selected_author or selected_tags %}
-          <a class="meta-pill" href="/" style="text-decoration:none;color:var(--ink);">清除筛选 ×</a>
+          <span class="meta-pill" style="color:var(--ink);font-weight:600;">{% if lang == 'en' %}{{ total }} found{% else %}筛选出 {{ total }} 本{% endif %}</span>
+          <a class="meta-pill" href="/" style="text-decoration:none;color:var(--ink);">{{ 'Clear ×' if lang == 'en' else '清除筛选 ×' }}</a>
         {% endif %}
       </div>
     </div>
 
     <div class="tabs">
-      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}{% if q %}&q={{ q | urlencode }}{% endif %}">书架</a>
-      <a class="tab-item {% if active_tab == 'stats' %}active{% endif %}" href="/?tab=stats">统计</a>
+      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ 'Shelf' if lang == 'en' else '书架' }}</a>
+      <a class="tab-item {% if active_tab == 'stats' %}active{% endif %}" href="/?tab=stats">{{ 'Stats' if lang == 'en' else '统计' }}</a>
     </div>
 
     {% if active_tab == 'shelf' %}
     <form class="controls" method="get" action="/" id="filter-form">
       <input type="hidden" name="tab" value="shelf">
       {% for st in selected_tags %}<input type="hidden" name="tag" value="{{ st }}">{% endfor %}
-      <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="搜索书名或作者…" enterkeyhint="search">
+      <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="{{ 'Search title or author…' if lang == 'en' else '搜索书名或作者…' }}" enterkeyhint="search">
 
-      {% if stats.tag_dist %}
+      {% if shelf_tags %}
       <div class="tag-row">
-        <a class="tag-pill {% if not selected_tags %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">全部 ({{ stats.total_books }})</a>
-        {% for t in stats.tag_dist %}
+        <a class="tag-pill {% if not selected_tags %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'All' if lang == 'en' else '全部' }} ({{ stats.total_books }})</a>
+        {% for t in shelf_tags %}
           {% set is_sel = t.name in selected_tags %}
           <a class="tag-pill {% if is_sel %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}{% if st != t.name %}&tag={{ st | urlencode }}{% endif %}{% endfor %}{% if not is_sel %}&tag={{ t.name | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }}){% if is_sel %} ×{% endif %}</a>
         {% endfor %}
@@ -388,12 +389,12 @@
 
       <div class="select-row">
         <select class="select-box" name="sort" onchange="this.form.submit()">
-          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>最新收录</option>
-          <option value="author" {% if sort == 'author' %}selected{% endif %}>按作者排序</option>
-          <option value="title" {% if sort == 'title' %}selected{% endif %}>按书名排序</option>
+          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>{{ 'Newest' if lang == 'en' else '最新收录' }}</option>
+          <option value="author" {% if sort == 'author' %}selected{% endif %}>{{ 'By author' if lang == 'en' else '按作者排序' }}</option>
+          <option value="title" {% if sort == 'title' %}selected{% endif %}>{{ 'By title' if lang == 'en' else '按书名排序' }}</option>
         </select>
         <select class="select-box" name="author" onchange="this.form.submit()">
-          <option value="">全部作者 ({{ authors | length }})</option>
+          <option value="">{{ 'All authors' if lang == 'en' else '全部作者' }} ({{ authors | length }})</option>
           {% for a in authors %}
             <option value="{{ a.name }}" {% if selected_author == a.name %}selected{% endif %}>{{ a.initial }} · {{ a.name }} ({{ a.count }})</option>
           {% endfor %}
@@ -406,24 +407,24 @@
   {% if active_tab == 'stats' %}
   <div class="stats-wrap">
     <div class="stat-card">
-      <h3>概览</h3>
-      <div class="stat-row"><span class="s-label">总书数</span><span class="s-val">{{ stats.total_books }} 本</span></div>
-      <div class="stat-row"><span class="s-label">总大小</span><span class="s-val">{{ stats.total_size }}</span></div>
+      <h3>{{ 'Overview' if lang == 'en' else '概览' }}</h3>
+      <div class="stat-row"><span class="s-label">{{ 'Total books' if lang == 'en' else '总书数' }}</span><span class="s-val">{{ stats.total_books }}{{ '' if lang == 'en' else ' 本' }}</span></div>
+      <div class="stat-row"><span class="s-label">{{ 'Total size' if lang == 'en' else '总大小' }}</span><span class="s-val">{{ stats.total_size }}</span></div>
     </div>
     <div class="stat-card">
-      <h3>标签分布</h3>
+      <h3>{{ 'Tags' if lang == 'en' else '标签分布' }}</h3>
       {% for t in stats.tag_dist %}
         <div class="stat-row"><span class="s-label">{{ t.name }}</span><span class="s-val">{{ t.count }} ({{ t.pct }}%)</span></div>
       {% else %}
-        <div class="stat-row"><span class="s-label">暂无数据</span><span class="s-val">—</span></div>
+        <div class="stat-row"><span class="s-label">{{ 'No data' if lang == 'en' else '暂无数据' }}</span><span class="s-val">—</span></div>
       {% endfor %}
     </div>
     <div class="stat-card">
-      <h3>最近添加</h3>
+      <h3>{{ 'Recently added' if lang == 'en' else '最近添加' }}</h3>
       {% for r in stats.recent_books %}
         <div class="stat-row"><span>{{ r.title }}</span><span class="s-label">{{ r.date }}</span></div>
       {% else %}
-        <div class="stat-row"><span class="s-label">暂无数据</span><span class="s-val">—</span></div>
+        <div class="stat-row"><span class="s-label">{{ 'No data' if lang == 'en' else '暂无数据' }}</span><span class="s-val">—</span></div>
       {% endfor %}
     </div>
   </div>
@@ -451,9 +452,9 @@
     {% else %}
       <div class="empty">
         {% if q or selected_author or selected_tags %}
-          没有符合条件的书，<a href="/">查看全部</a>。
+          {% if lang == 'en' %}No matching books, <a href="/">show all</a>.{% else %}没有符合条件的书，<a href="/">查看全部</a>。{% endif %}
         {% else %}
-          书库为空，请在电脑端打开管理台上传，或把书放进监控目录。
+          {{ 'Library is empty. Upload books from Admin or drop files into the watch folder.' if lang == 'en' else '书库为空，请在电脑端打开管理台上传，或把书放进监控目录。' }}
         {% endif %}
       </div>
     {% endif %}
@@ -464,19 +465,19 @@
     <div class="pager" id="k-pager">
       <div class="pager-cell pager-prev">
         {% if total_pages > 1 and page > 1 %}
-          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">上一页</a>
+          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Prev' if lang == 'en' else (LANG === 'en' ? 'Prev' : '上一页') }}</a>
         {% else %}
-          <span class="pager-disabled" aria-disabled="true">上一页</span>
+          <span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else (LANG === 'en' ? 'Prev' : '上一页') }}</span>
         {% endif %}
       </div>
       <div class="pager-cell pager-mid">
-        <span class="current">第 {{ page if total_pages > 0 else 1 }} / {{ total_pages if total_pages > 0 else 1 }} 页</span>
+        <span class="current">{% if lang == 'en' %}Page {{ page if total_pages > 0 else 1 }} / {{ total_pages if total_pages > 0 else 1 }}{% else %}第 {{ page if total_pages > 0 else 1 }} / {{ total_pages if total_pages > 0 else 1 }} 页{% endif %}</span>
       </div>
       <div class="pager-cell pager-next">
         {% if total_pages > 1 and page < total_pages %}
-          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">下一页</a>
+          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Next' if lang == 'en' else (LANG === 'en' ? 'Next' : '下一页') }}</a>
         {% else %}
-          <span class="pager-disabled" aria-disabled="true">下一页</span>
+          <span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else (LANG === 'en' ? 'Next' : '下一页') }}</span>
         {% endif %}
       </div>
     </div>
@@ -486,6 +487,7 @@
 <!-- Lightweight ES5 auto-pagination using real window.innerHeight (compatible with older Kindle browsers) -->
 <script>
 (function () {
+  var LANG = {{ lang | tojson }};
   var listEl = document.getElementById("k-list");
   var topEl = document.getElementById("k-top");
   var botEl = document.getElementById("k-bottom");
@@ -532,11 +534,11 @@
     for (var j = 0; j < active.length; j++) { active[j].className = "entry"; }
     var prevHtml = (pages.length > 1 && curPage > 0)
       ? '<button type="button" id="p-prev">上一页</button>'
-      : '<span class="pager-disabled" aria-disabled="true">上一页</span>';
+      : '<span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else (LANG === 'en' ? 'Prev' : '上一页') }}</span>';
     var midHtml = '<span class="current">第 ' + (curPage + 1) + ' / ' + pages.length + ' 页</span>';
     var nextHtml = (pages.length > 1 && curPage < pages.length - 1)
       ? '<button type="button" id="p-next">下一页</button>'
-      : '<span class="pager-disabled" aria-disabled="true">下一页</span>';
+      : '<span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else (LANG === 'en' ? 'Next' : '下一页') }}</span>';
     var html =
       '<div class="pager-cell pager-prev">' + prevHtml + '</div>' +
       '<div class="pager-cell pager-mid">' + midHtml + '</div>' +

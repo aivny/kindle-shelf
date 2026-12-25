@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{{ 'en' if lang == 'en' else 'zh-CN' }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -317,11 +317,15 @@
 <div class="wrap">
   <div class="masthead">
     <div>
-      <h1>{{ site_name }} · 管理台</h1>
+      <h1>{{ site_name }} · {{ 'Admin' if lang == 'en' else '管理台' }}</h1>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <button type="button" class="btn" id="save-all-btn" onclick="saveAllEdits()" disabled>保存本页修改</button>
-      <a class="btn btn-light" href="{{ base_prefix }}/admin">刷新</a>
+      <button type="button" class="btn" id="save-all-btn" onclick="saveAllEdits()" disabled>{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}</button>
+      <form method="post" action="{{ base_prefix }}/admin/settings/lang" style="display:inline;margin:0;">
+        <input type="hidden" name="lang" value="{{ 'zh' if lang == 'en' else 'en' }}">
+        <button type="submit" class="btn btn-light" title="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}">{{ '中文' if lang == 'en' else 'EN' }}</button>
+      </form>
+      <a class="btn btn-light" href="{{ base_prefix }}/admin">{{ 'Refresh' if lang == 'en' else '刷新' }}</a>
     </div>
   </div>
   <div class="sub-rule"></div>
@@ -332,69 +336,69 @@
   <div id="batch-save-msg" class="notice" style="display:none;"></div>
 
   <div class="card">
-    <h2>站点与显示设置</h2>
+    <h2>{{ 'Site & Display Settings' if lang == 'en' else '站点与显示设置' }}</h2>
     <div class="settings-grid">
       <div class="setting-item">
-        <label>自定义网站名称</label>
+        <label>{{ 'Site Title' if lang == 'en' else '自定义网站名称' }}</label>
         <form method="post" action="{{ base_prefix }}/admin/settings/site" class="setting-row">
           <input class="text-input" type="text" name="site_name" maxlength="30" value="{{ site_name }}" placeholder="如：我的书架">
-          <button type="submit" class="btn">保存</button>
+          <button type="submit" class="btn">{{ 'Save' if lang == 'en' else '保存' }}</button>
         </form>
-        <p class="hint">同步显示在后台标题、Kindle 端标题和浏览器标签。</p>
+        <p class="hint">{{ 'Synced across Admin, Kindle UI, and browser tab title.' if lang == 'en' else '同步显示在后台标题、Kindle 端标题和浏览器标签。' }}</p>
       </div>
 
       <div class="setting-item">
-        <label>深色 / 浅色</label>
+        <label>{{ 'Theme' if lang == 'en' else '深色 / 浅色' }}</label>
         <div class="setting-row">
           <form method="post" action="{{ base_prefix }}/admin/settings/theme">
             <input type="hidden" name="theme" value="light">
-            <button type="submit" class="btn {% if theme != 'light' %}btn-light{% endif %}">浅色</button>
+            <button type="submit" class="btn {% if theme != 'light' %}btn-light{% endif %}">{{ 'Light' if lang == 'en' else '浅色' }}</button>
           </form>
           <form method="post" action="{{ base_prefix }}/admin/settings/theme">
             <input type="hidden" name="theme" value="dark">
-            <button type="submit" class="btn {% if theme != 'dark' %}btn-light{% endif %}">深色</button>
+            <button type="submit" class="btn {% if theme != 'dark' %}btn-light{% endif %}">{{ 'Dark' if lang == 'en' else '深色' }}</button>
           </form>
         </div>
-        <p class="hint">同时作用于管理台和 Kindle 端。</p>
+        <p class="hint">{{ 'Applies to both Admin and Kindle UI.' if lang == 'en' else '同时作用于管理台和 Kindle 端。' }}</p>
       </div>
 
       <div class="setting-item">
-        <label>评语</label>
+        <label>{{ 'Comments' if lang == 'en' else '评语' }}</label>
         <div class="setting-row">
           {% if enable_comments %}
-            <span class="badge b-ready">已开启</span>
+            <span class="badge b-ready">{{ 'On' if lang == 'en' else '已开启' }}</span>
           {% else %}
-            <span class="badge b-err">已关闭</span>
+            <span class="badge b-err">{{ 'Off' if lang == 'en' else '已关闭' }}</span>
           {% endif %}
           <form method="post" action="{{ base_prefix }}/admin/settings/comments">
             <input type="hidden" name="enabled" value="{% if enable_comments %}0{% else %}1{% endif %}">
-            <button type="submit" class="btn btn-light">{% if enable_comments %}关闭{% else %}开启{% endif %}</button>
+            <button type="submit" class="btn btn-light">{% if lang == 'en' %}{% if enable_comments %}Disable{% else %}Enable{% endif %}{% else %}{% if enable_comments %}关闭{% else %}开启{% endif %}{% endif %}</button>
           </form>
         </div>
-        <p class="hint">关闭后 Kindle 端不显示评语，每页可显示更多书。</p>
+        <p class="hint">{{ 'Hide comments on Kindle to show more books per page.' if lang == 'en' else '关闭后 Kindle 端不显示评语，每页可显示更多书。' }}</p>
       </div>
     </div>
   </div>
 
   <div class="stats">
-    <div class="stat-box"><div class="stat-label">可下载</div><div class="stat-value">{{ ready_count }}</div></div>
-    <div class="stat-box"><div class="stat-label">转换失败</div><div class="stat-value">{{ error_count }}</div></div>
-    <div class="stat-box"><div class="stat-label">目标格式</div><div class="stat-value">{{ target_format }}</div></div>
+    <div class="stat-box"><div class="stat-label">{{ 'Ready' if lang == 'en' else '可下载' }}</div><div class="stat-value">{{ ready_count }}</div></div>
+    <div class="stat-box"><div class="stat-label">{{ 'Failed' if lang == 'en' else '转换失败' }}</div><div class="stat-value">{{ error_count }}</div></div>
+    <div class="stat-box"><div class="stat-label">{{ 'Target Format' if lang == 'en' else '目标格式' }}</div><div class="stat-value">{{ target_format }}</div></div>
     <div class="stat-box">
-      <div class="stat-label">后台状态</div>
+      <div class="stat-label">{{ 'Status' if lang == 'en' else '后台状态' }}</div>
       <div class="stat-value" style="font-size:15px;margin-top:8px;font-weight:600;">
-        {% if converter_status.busy %}转换中：{{ converter_status.current_file }}{% else %}空闲{% endif %}
+        {% if converter_status.busy %}{{ 'Converting: ' if lang == 'en' else '转换中：' }}{{ converter_status.current_file }}{% else %}{{ 'Idle' if lang == 'en' else '空闲' }}{% endif %}
       </div>
     </div>
   </div>
 
   <div class="card">
-    <h2>上传图书</h2>
+    <h2>{{ 'Upload Books' if lang == 'en' else '上传图书' }}</h2>
     <p class="hint">也支持把电子书直接放进监控目录（容器内 <code>{{ ingest_dir }}</code>），后台会自动转成 <b>{{ target_format }}</b> 并入库。支持：<code>.epub</code>、<code>.azw3</code>、<code>.mobi</code>、<code>.azw</code>、<code>.prc</code>、<code>.txt</code>、<code>.html</code>、<code>.htm</code>、<code>.pdf</code>、<code>.docx</code>、<code>.rtf</code>、<code>.fb2</code>。</p>
     <form id="upload-form" method="post" action="{{ base_prefix }}/admin/upload" enctype="multipart/form-data">
       <div class="upload-row">
         <input id="upload-files" type="file" name="files" multiple required accept=".epub,.azw3,.mobi,.azw,.prc,.txt,.html,.htm,.pdf,.docx,.rtf,.fb2">
-        <button id="upload-submit" class="btn" type="submit">上传并转换</button>
+        <button id="upload-submit" class="btn" type="submit">{{ 'Upload & Convert' if lang == 'en' else '上传并转换' }}</button>
       </div>
       <div id="upload-queue" class="upload-queue"></div>
       <div id="upload-progress" class="upload-progress">
@@ -408,18 +412,18 @@
   </div>
 
   <div class="card">
-    <h2>图书列表（共 {{ total_count }} 本）</h2>
+    <h2>{% if lang == 'en' %}Books ({{ total_count }}){% else %}图书列表（共 {{ total_count }} 本）{% endif %}</h2>
     <div class="filter-bar">
       <div>
-        <strong>排序：</strong>
-        <a class="pill-link {% if sort == 'newest' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=newest{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">最新收录</a>
-        <a class="pill-link {% if sort == 'author' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=author{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">按作者首字母</a>
-        <a class="pill-link {% if sort == 'title' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=title{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">按书名</a>
+        <strong>{{ 'Sort: ' if lang == 'en' else '排序：' }}</strong>
+        <a class="pill-link {% if sort == 'newest' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=newest{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Newest' if lang == 'en' else '最新收录' }}</a>
+        <a class="pill-link {% if sort == 'author' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=author{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Author' if lang == 'en' else '按作者首字母' }}</a>
+        <a class="pill-link {% if sort == 'title' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=title{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Title' if lang == 'en' else '按书名' }}</a>
       </div>
       {% if authors %}
       <div>
-        <strong>作者：</strong>
-        <a class="pill-link {% if not selected_author %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}">全部</a>
+        <strong>{{ 'Author: ' if lang == 'en' else '作者：' }}</strong>
+        <a class="pill-link {% if not selected_author %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}">{{ 'All' if lang == 'en' else '全部' }}</a>
         {% for a in authors %}
           <a class="pill-link {% if selected_author == a.name %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}&author={{ a.name | urlencode }}">{{ a.initial }}·{{ a.name }}({{ a.count }})</a>
         {% endfor %}
@@ -427,8 +431,8 @@
       {% endif %}
       {% if all_tags %}
       <div>
-        <strong>标签（可多选）：</strong>
-        <a class="pill-link {% if not selected_tags %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">全部</a>
+        <strong>{{ 'Tags: ' if lang == 'en' else '标签（可多选）：' }}</strong>
+        <a class="pill-link {% if not selected_tags %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'All' if lang == 'en' else '全部' }}</a>
         {% for t in all_tags %}
           {% if t.name in selected_tags %}
             {% set rem = selected_tags | reject("equalto", t.name) | list %}
@@ -444,7 +448,7 @@
 
     <div class="batch-bar">
       <label><input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)"> 全选本页（已选 <strong id="selected-count">0</strong> 本）</label>
-      <button type="button" class="btn btn-danger" id="batch-del-btn" disabled onclick="openBatchDeleteModal()">批量删除</button>
+      <button type="button" class="btn btn-danger" id="batch-del-btn" disabled onclick="openBatchDeleteModal()">{{ 'Delete Selected' if lang == 'en' else '批量删除' }}</button>
     </div>
     <form id="batch-del-form" method="post" action="{{ base_prefix }}/admin/batch-delete" style="display:none;"></form>
 
@@ -452,12 +456,12 @@
       <table>
         <thead>
           <tr>
-            <th style="width:34px;">选</th>
-            <th style="width:88px;">编号</th>
-            <th style="min-width:240px;">书名 / 作者{% if enable_comments %} / 评语{% endif %}</th>
-            <th>原文件</th>
-            <th>状态 / 大小</th>
-            <th style="width:120px;">操作</th>
+            <th style="width:34px;">{{ 'Sel' if lang == 'en' else '选' }}</th>
+            <th style="width:88px;">{{ 'ID' if lang == 'en' else '编号' }}</th>
+            <th style="min-width:240px;">{% if lang == 'en' %}Title / Author{% if enable_comments %} / Comment{% endif %}{% else %}书名 / 作者{% if enable_comments %} / 评语{% endif %}{% endif %}</th>
+            <th>{{ 'Source File' if lang == 'en' else '原文件' }}</th>
+            <th>{{ 'Status / Size' if lang == 'en' else '状态 / 大小' }}</th>
+            <th style="width:120px;">{{ 'Actions' if lang == 'en' else '操作' }}</th>
           </tr>
         </thead>
         <tbody>
@@ -475,8 +479,8 @@
             </td>
             <td>
               <div class="edit-row-box" data-book-id="{{ book.id }}">
-                <input class="edit-input" type="text" id="title-in-{{ book.id }}" value="{{ book.title }}" placeholder="书名" oninput="markDirty({{ book.id }})">
-                <input class="edit-input" type="text" id="author-in-{{ book.id }}" value="{{ book.author }}" placeholder="作者" oninput="markDirty({{ book.id }})">
+                <input class="edit-input" type="text" id="title-in-{{ book.id }}" value="{{ book.title }}" placeholder="{{ 'Title' if lang == 'en' else '书名' }}" oninput="markDirty({{ book.id }})">
+                <input class="edit-input" type="text" id="author-in-{{ book.id }}" value="{{ book.author }}" placeholder="{{ 'Author' if lang == 'en' else '作者' }}" oninput="markDirty({{ book.id }})">
                 <input type="hidden" id="tags-val-{{ book.id }}" value="{{ book.tags }}">
                 <div class="tag-chips" id="tag-chips-{{ book.id }}">
                   {% for t in book.tag_list %}
@@ -484,7 +488,7 @@
                   {% endfor %}
                 </div>
                 <div class="tag-add-row">
-                  <input type="text" id="tag-in-{{ book.id }}" placeholder="输入标签（回车或点+添加）" onkeydown="if(event.key==='Enter'){event.preventDefault();addTagFromInput({{ book.id }});}">
+                  <input type="text" id="tag-in-{{ book.id }}" placeholder="{{ 'Add tag (Enter or +)' if lang == 'en' else '输入标签（回车或点+添加）' }}" onkeydown="if(event.key==='Enter'){event.preventDefault();addTagFromInput({{ book.id }});}">
                   <button type="button" class="btn btn-light" style="padding:3px 8px;font-size:12px;" onclick="addTagFromInput({{ book.id }})">+</button>
                 </div>
                 {% if all_tags %}
@@ -495,7 +499,7 @@
                 </div>
                 {% endif %}
                 {% if enable_comments %}
-                  <input class="edit-input" type="text" id="comment-in-{{ book.id }}" value="{{ book.comment }}" placeholder="评语（显示在 Kindle 端）" maxlength="120" oninput="markDirty({{ book.id }})">
+                  <input class="edit-input" type="text" id="comment-in-{{ book.id }}" value="{{ book.comment }}" placeholder="{{ 'Comment (shown on Kindle)' if lang == 'en' else '评语（显示在 Kindle 端）' }}" maxlength="120" oninput="markDirty({{ book.id }})">
                 {% endif %}
               </div>
             </td>
@@ -505,7 +509,7 @@
             </td>
             <td>
               {% if book.status == 'ready' %}
-                <span class="badge b-ready">已就绪</span>
+                <span class="badge b-ready">{{ 'Ready' if lang == 'en' else '已就绪' }}</span>
                 <div class="hint">{{ book.size }}</div>
               {% elif book.status == 'converting' %}
                 <span class="badge b-conv">转换中</span>
@@ -516,10 +520,10 @@
             </td>
             <td>
               {% if book.status == 'ready' %}
-                <a class="btn btn-light" style="padding:4px 10px;font-size:13px;margin-bottom:6px;" href="/download/{{ book.id }}.{{ target_format | lower }}">下载</a>
+                <a class="btn btn-light" style="padding:4px 10px;font-size:13px;margin-bottom:6px;" href="/download/{{ book.id }}.{{ target_format | lower }}">{{ 'Download' if lang == 'en' else '下载' }}</a>
               {% endif %}
               <form method="post" action="{{ base_prefix }}/admin/delete/{{ book.id }}" onsubmit="return confirm('确认删除这本书吗？');">
-                <button class="btn btn-danger" type="submit">删除</button>
+                <button class="btn btn-danger" type="submit">{{ 'Delete' if lang == 'en' else '删除' }}</button>
               </form>
             </td>
           </tr>
@@ -531,25 +535,25 @@
         </tbody>
       </table>
     </div>
-    <div id="admin-pager" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 2px 0;margin-top:8px;border-top:1px solid var(--rule);font-size:13px;">
+    <div id="admin-pager" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 2px 0;margin-top:0;font-size:13px;">
       <form method="get" action="{{ base_prefix }}/admin" style="display:inline-flex;align-items:center;gap:6px;">
         <input type="hidden" name="sort" value="{{ sort }}">
         {% if selected_author %}<input type="hidden" name="author" value="{{ selected_author }}">{% endif %}
         {% if selected_tags %}<input type="hidden" name="tag" value="{{ selected_tags | join(',') }}">{% endif %}
-        <span>每页</span>
+        <span>{{ 'Per page' if lang == 'en' else '每页' }}</span>
         <select name="per_page" onchange="this.form.submit()" style="padding:3px 6px;border:1px solid var(--rule);background:var(--card);color:var(--ink);">
-          <option value="10" {% if per_page == 10 %}selected{% endif %}>10 本</option>
-          <option value="20" {% if per_page == 20 %}selected{% endif %}>20 本</option>
-          <option value="50" {% if per_page == 50 %}selected{% endif %}>50 本</option>
+          <option value="10" {% if per_page == 10 %}selected{% endif %}>{{ '10' if lang == 'en' else '10 本' }}</option>
+          <option value="20" {% if per_page == 20 %}selected{% endif %}>{{ '20' if lang == 'en' else '20 本' }}</option>
+          <option value="50" {% if per_page == 50 %}selected{% endif %}>{{ '50' if lang == 'en' else '50 本' }}</option>
         </select>
       </form>
       <div style="display:inline-flex;align-items:center;gap:8px;">
         {% if page > 1 %}
-          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page - 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">上一页</a>
+          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page - 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Prev' if lang == 'en' else '上一页' }}</a>
         {% endif %}
-        <span>第 {{ page }} / {{ total_pages }} 页</span>
+        <span>{% if lang == 'en' %}Page {{ page }} / {{ total_pages }}{% else %}第 {{ page }} / {{ total_pages }} 页{% endif %}</span>
         {% if page < total_pages %}
-          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page + 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">下一页</a>
+          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page + 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Next' if lang == 'en' else '下一页' }}</a>
         {% endif %}
       </div>
     </div>
@@ -558,25 +562,26 @@
 
 <div class="modal-mask" id="del-modal">
   <div class="modal-box">
-    <h3>确认批量删除</h3>
+    <h3>{{ 'Confirm Batch Delete' if lang == 'en' else '确认批量删除' }}</h3>
     <p id="del-modal-text">即将永久删除以下图书（含对应文件），操作无法撤销：</p>
     <div class="modal-list" id="del-modal-list"></div>
     <div class="modal-actions">
-      <button type="button" class="btn btn-light" onclick="closeBatchDeleteModal()">取消</button>
-      <button type="button" class="btn" style="background:#7a2323;border-color:#7a2323;" onclick="confirmBatchDelete()">确认删除</button>
+      <button type="button" class="btn btn-light" onclick="closeBatchDeleteModal()">{{ 'Cancel' if lang == 'en' else '取消' }}</button>
+      <button type="button" class="btn" style="background:#7a2323;border-color:#7a2323;" onclick="confirmBatchDelete()">{{ 'Delete' if lang == 'en' else '确认删除' }}</button>
     </div>
   </div>
 </div>
-<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()" disabled>保存本页修改</button>
+<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()" disabled>{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}</button>
 
 <script>
 
   var BASE_PREFIX = {{ base_prefix | tojson }};
+  var LANG = {{ lang | tojson }};
   var dirtyIds = {};
   var isSavingAll = false;
   function updateSaveBtn() {
     var count = Object.keys(dirtyIds).length;
-    var label = isSavingAll ? '保存中…' : (count > 0 ? '保存本页修改 (' + count + ')' : '保存本页修改');
+    var label = isSavingAll ? (LANG === 'en' ? 'Saving…' : '保存中…') : (count > 0 ? (LANG === 'en' ? 'Save Changes (' + count + ')' : '保存本页修改 (' + count + ')') : (LANG === 'en' ? 'Save Changes' : '保存本页修改'));
     var isDisabled = isSavingAll || count === 0;
     var btn = document.getElementById('save-all-btn');
     var fbtn = document.getElementById('save-all-float');
