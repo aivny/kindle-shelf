@@ -567,6 +567,8 @@
     </div>
   </div>
 </div>
+<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()">保存本页修改</button>
+
 <script>
 
   var dirtyIds = {};
@@ -921,31 +923,35 @@
   })();
 
   (function () {
-    var topBtn = document.getElementById('save-all-btn');
-    var floatBtn = document.getElementById('save-all-float');
-    if (!topBtn || !floatBtn) return;
-    function setVisible(visible) {
-      floatBtn.classList.toggle('show', visible);
-    }
-    if ('IntersectionObserver' in window) {
-      var obs = new IntersectionObserver(function (entries) {
-        if (!entries.length) return;
-        setVisible(!entries[0].isIntersecting);
-      }, { threshold: 0.05 });
-      obs.observe(topBtn);
-    } else {
+    function initFloatSave() {
+      var topBtn = document.getElementById('save-all-btn');
+      var floatBtn = document.getElementById('save-all-float');
+      if (!topBtn || !floatBtn) return;
       function checkScroll() {
         var r = topBtn.getBoundingClientRect();
-        setVisible(r.bottom < 0 || r.top > window.innerHeight);
+        var visible = r.bottom > 0 && r.top < (window.innerHeight || document.documentElement.clientHeight);
+        floatBtn.classList.toggle('show', !visible);
+      }
+      if ('IntersectionObserver' in window) {
+        var obs = new IntersectionObserver(function (entries) {
+          if (!entries.length) return;
+          floatBtn.classList.toggle('show', !entries[0].isIntersecting);
+        }, { threshold: 0.05 });
+        obs.observe(topBtn);
       }
       window.addEventListener('scroll', checkScroll, { passive: true });
       window.addEventListener('resize', checkScroll);
       checkScroll();
     }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initFloatSave);
+    } else {
+      initFloatSave();
+    }
   })();
 </script>
 
-<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()">保存本页修改</button>
+
 
 </body>
 </html>
