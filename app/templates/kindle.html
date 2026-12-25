@@ -36,7 +36,7 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      background: var(--bg);
+      background: var(--paper);
       color: var(--ink);
       font-family: var(--sans);
       font-size: 14px;
@@ -45,17 +45,12 @@
     }
 
     .shell {
-      max-width: 560px;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 100%;
       min-height: 100vh;
       background: var(--paper);
-      border-left: 1px solid var(--line);
-      border-right: 1px solid var(--line);
       display: flex;
       flex-direction: column;
-    }
-    @media (max-width: 580px) {
-      .shell { border-left: none; border-right: none; }
     }
 
     .top-bar { padding: 22px 20px 14px; }
@@ -307,6 +302,31 @@
       cursor: pointer;
     }
     .pager .current { color: var(--ink-2); }
+    @media (min-width: 900px) {
+      body { font-size: 16px; }
+      .top-bar { padding: 28px 36px 18px; }
+      .site-title { font-size: 32px; }
+      .theme-icon-btn { width: 42px; height: 42px; }
+      .theme-icon-btn svg { width: 20px; height: 20px; }
+      .meta-pill { font-size: 14px; padding: 3px 12px; }
+      .tab-item { padding: 15px 0; font-size: 16px; }
+      .controls { padding: 20px 36px 18px; }
+      .search-input { padding: 13px 16px; font-size: 16px; }
+      .tag-pill { padding: 6px 14px; font-size: 14px; }
+      .select-box { padding: 10px 14px; font-size: 15px; }
+      a.entry { padding: 22px 36px; }
+      .book-title { font-size: 22px; }
+      .book-author { font-size: 15px; margin-top: 6px; }
+      .book-comment { font-size: 15px; margin-top: 9px; }
+      .book-tag { font-size: 13px; padding: 3px 9px; }
+      .stats-wrap { padding: 24px 36px; gap: 18px; }
+      .stat-card { padding: 18px 22px; }
+      .stat-card h3 { font-size: 19px; }
+      .stat-row { font-size: 15px; padding: 8px 0; }
+      .bottom { padding: 18px 36px; }
+      .pager { font-size: 15px; }
+      .pager a, .pager button { padding: 7px 16px; font-size: 15px; }
+    }
   </style>
 </head>
 <body>

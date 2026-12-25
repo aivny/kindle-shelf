@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 try:
@@ -811,6 +811,138 @@ def admin_edit(
         conn.close()
     msg = f"已保存修改（编号已改为 {target_id}）" if target_id != book_id else "已保存修改"
     return RedirectResponse(url=f"/admin?msg={quote(msg)}", status_code=303)
+
+
+
+@app.post("/admin/batch-edit")
+async def admin_batch_edit(request: Request):
+    """Save edits for multiple books on the current page in one atomic transaction (supports ID swaps)."""
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False, "msg": "请求格式无效"}, status_code=400)
+
+    items = payload.get("items") or []
+    if not isinstance(items, list) or not items:
+        return JSONResponse({"ok": False, "msg": "没有需要保存的修改"}, status_code=400)
+
+    # Validate inputs before touching DB or files
+    normalized = []
+    seen_old = set()
+    seen_new = {}
+    for raw in items:
+        try:
+            old_id = int(raw.get("old_id"))
+        except (TypeError, ValueError):
+            return JSONResponse({"ok": False, "msg": "无效的原始编号"}, status_code=400)
+        new_id_raw = str(raw.get("new_id", old_id)).strip()
+        if not new_id_raw.isdigit() or int(new_id_raw) < 1:
+            return JSONResponse({"ok": False, "msg": f"编号必须是大于等于 1 的整数（№ {old_id}）"}, status_code=400)
+        new_id = int(new_id_raw)
+        if old_id in seen_old:
+            continue
+        seen_old.add(old_id)
+        title = str(raw.get("title", "")).strip() or "未命名"
+        author = str(raw.get("author", "")).strip() or "未知作者"
+        if new_id in seen_new:
+            return JSONResponse(
+                {"ok": False, "msg": f"本页有两本书都填了编号 {new_id}（《{seen_new[new_id]}》与《{title}》）"},
+                status_code=400,
+            )
+        seen_new[new_id] = title
+        tags_raw = raw.get("tags", None)
+        comment_raw = raw.get("comment", None)
+        normalized.append({
+            "old_id": old_id,
+            "new_id": new_id,
+            "title": title,
+            "author": author,
+            "tags": "，".join(parse_tags(str(tags_raw))) if tags_raw is not None else None,
+            "comment": str(comment_raw).strip() if comment_raw is not None else None,
+        })
+
+    vacating_ids = {it["old_id"] for it in normalized if it["old_id"] != it["new_id"]}
+    with db_lock:
+        conn = get_conn()
+        existing_map = {}
+        for it in normalized:
+            row = conn.execute("SELECT id, file_name FROM books WHERE id = ?", (it["old_id"],)).fetchone()
+            if not row:
+                conn.close()
+                return JSONResponse({"ok": False, "msg": f"未找到编号 {it['old_id']} 的书籍"}, status_code=404)
+            existing_map[it["old_id"]] = row["file_name"] or ""
+
+        # Check collisions against books NOT vacating their current ID
+        for it in normalized:
+            if it["new_id"] != it["old_id"] and it["new_id"] not in vacating_ids:
+                conflict = conn.execute("SELECT title FROM books WHERE id = ?", (it["new_id"],)).fetchone()
+                if conflict:
+                    ct = conflict["title"]
+                    conn.close()
+                    return JSONResponse(
+                        {"ok": False, "msg": f"编号 {it['new_id']} 已被《{ct}》占用，请换一个编号"},
+                        status_code=400,
+                    )
+
+        # Phase 1: move changing IDs to unique negative temp IDs & temp filenames to avoid collisions/swaps
+        file_moves = []  # (temp_path, final_path)
+        for idx, it in enumerate(normalized):
+            if it["old_id"] != it["new_id"]:
+                temp_id = -(1000000 + idx)
+                conn.execute("UPDATE books SET id = ? WHERE id = ?", (temp_id, it["old_id"]))
+                old_fn = existing_map[it["old_id"]]
+                if old_fn:
+                    if old_fn.startswith(f"{it['old_id']}_"):
+                        final_fn = f"{it['new_id']}_" + old_fn[len(f"{it['old_id']}_"):]
+                    else:
+                        final_fn = f"{it['new_id']}_{sanitize_filename(it['title'])}{Path(old_fn).suffix}"
+                    old_fp = LIBRARY_DIR / old_fn
+                    if old_fp.exists():
+                        tmp_fp = LIBRARY_DIR / f".tmp_ren_{uuid.uuid4().hex[:8]}_{final_fn}"
+                        shutil.move(str(old_fp), str(tmp_fp))
+                        file_moves.append((tmp_fp, LIBRARY_DIR / final_fn))
+                    it["final_file_name"] = final_fn
+                else:
+                    it["final_file_name"] = ""
+                it["lookup_id"] = temp_id
+            else:
+                it["final_file_name"] = existing_map[it["old_id"]]
+                it["lookup_id"] = it["old_id"]
+
+        # Phase 2: commit final IDs & metadata
+        for it in normalized:
+            ini, sk = compute_author_sort(it["author"])
+            if it["comment"] is not None and it["tags"] is not None:
+                conn.execute(
+                    "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ?, tags = ? WHERE id = ?",
+                    (it["new_id"], it["final_file_name"], it["title"], it["author"], ini, sk, it["comment"], it["tags"], it["lookup_id"]),
+                )
+            elif it["tags"] is not None:
+                conn.execute(
+                    "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, tags = ? WHERE id = ?",
+                    (it["new_id"], it["final_file_name"], it["title"], it["author"], ini, sk, it["tags"], it["lookup_id"]),
+                )
+            elif it["comment"] is not None:
+                conn.execute(
+                    "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ? WHERE id = ?",
+                    (it["new_id"], it["final_file_name"], it["title"], it["author"], ini, sk, it["comment"], it["lookup_id"]),
+                )
+            else:
+                conn.execute(
+                    "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ? WHERE id = ?",
+                    (it["new_id"], it["final_file_name"], it["title"], it["author"], ini, sk, it["lookup_id"]),
+                )
+
+        # Rename temp files to final destinations
+        for tmp_fp, final_fp in file_moves:
+            if tmp_fp.exists():
+                shutil.move(str(tmp_fp), str(final_fp))
+
+        sync_books_sequence(conn)
+        conn.commit()
+        conn.close()
+
+    return {"ok": True, "saved": len(normalized), "msg": f"已保存 {len(normalized)} 本书的修改"}
 
 
 @app.post("/admin/delete/{book_id}")
