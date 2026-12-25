@@ -2,13 +2,17 @@
   ".url": {
     "kindle-shelf.main": {
       "title": "Kindle 书架",
-      "desc": "Kindle 图书管理与墨水屏下载书库",
+      "desc": "Kindle 图书管理台（通过飞牛统一网关安全访问）",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
-      "protocol": "http",
-      "port": "${KS_HTTP_PORT:-8090}",
-      "url": "/admin",
-      "allUsers": true
+      "protocol": "",
+      "gatewayPrefix": "/app/kindle-shelf",
+      "gatewaySocket": "app.sock",
+      "url": "/app/kindle-shelf/admin",
+      "allUsers": false,
+      "control": {
+        "accessPerm": "readonly"
+      }
     }
   }
 }

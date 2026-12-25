@@ -19,8 +19,10 @@ COPY app/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
+COPY start.sh /srv/start.sh
+RUN chmod +x /srv/start.sh
 
 VOLUME ["/data", "/ingest"]
 EXPOSE 8090
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["/srv/start.sh"]

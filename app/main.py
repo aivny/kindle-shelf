@@ -33,6 +33,10 @@ DB_PATH = DATA_DIR / "books.db"
 SCAN_INTERVAL = int(os.getenv("SCAN_INTERVAL", "5"))
 TARGET_FORMAT = os.getenv("TARGET_FORMAT", "mobi").strip().lstrip(".").lower() or "mobi"
 KEEP_ORIGINAL = os.getenv("KEEP_ORIGINAL", "false").lower() in ("1", "true", "yes")
+GATEWAY_PREFIX = os.getenv("GATEWAY_PREFIX", "").strip().rstrip("/")
+ENFORCE_GATEWAY_ADMIN = os.getenv("ENFORCE_GATEWAY_ADMIN", "false").lower() in ("1", "true", "yes")
+GATEWAY_LISTENER = os.getenv("GATEWAY_LISTENER", "0") == "1"
+DISABLE_WATCHER = os.getenv("DISABLE_WATCHER", "0") == "1"
 ARCHIVE_DIR = DATA_DIR / "originals"
 
 # Calibre (ebook-convert) engine: supports switching TARGET_FORMAT (mobi / azw3 / epub)
@@ -49,6 +53,57 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 app = FastAPI(title="我的书库")
+
+def get_base_prefix(request: Request) -> str:
+    return getattr(request.state, "base_prefix", "")
+
+
+def admin_redirect_url(request: Request, suffix: str = "/admin") -> str:
+    prefix = get_base_prefix(request)
+    return f"{prefix}{suffix}"
+
+
+@app.middleware("http")
+async def fnos_gateway_middleware(request: Request, call_next):
+    path = request.scope.get("path", "/")
+    via_gateway = GATEWAY_LISTENER
+    base_prefix = ""
+
+    # Strip fnOS Unified Gateway prefix if present (e.g. /app/kindle-shelf/admin -> /admin)
+    if GATEWAY_PREFIX and (path == GATEWAY_PREFIX or path.startswith(GATEWAY_PREFIX + "/")):
+        via_gateway = True
+        base_prefix = GATEWAY_PREFIX
+        stripped = path[len(GATEWAY_PREFIX):] or "/"
+        request.scope["path"] = stripped
+        path = stripped
+
+    request.state.via_gateway = via_gateway
+    request.state.base_prefix = base_prefix
+
+    # When fnOS Unified Gateway mode is enforced, block /admin* on the direct TCP port
+    # and require X-Trim-Isadmin != 'false' on the gateway listener.
+    if ENFORCE_GATEWAY_ADMIN and path.startswith("/admin"):
+        if not via_gateway:
+            return HTMLResponse(
+                "<meta charset='utf-8'><p style='font-family:sans-serif;padding:24px;'>"
+                "管理台已启用飞牛统一网关保护，请从飞牛桌面图标打开。</p>",
+                status_code=403,
+            )
+        is_admin_hdr = request.headers.get("x-trim-isadmin", "").strip().lower()
+        if is_admin_hdr == "false":
+            return HTMLResponse(
+                "<meta charset='utf-8'><p style='font-family:sans-serif;padding:24px;'>"
+                "仅飞牛管理员账号可访问管理台。</p>",
+                status_code=403,
+            )
+
+    response = await call_next(request)
+    if base_prefix and "location" in response.headers:
+        loc = response.headers["location"]
+        if loc == "/admin" or loc.startswith("/admin?") or loc.startswith("/admin/"):
+            response.headers["location"] = f"{base_prefix}{loc}"
+    return response
+
 
 db_lock = threading.Lock()
 converter_status = {"busy": False, "current_file": ""}
@@ -396,6 +451,8 @@ def ingest_watcher():
 
 @app.on_event("startup")
 def start_background_watcher():
+    if DISABLE_WATCHER:
+        return
     t = threading.Thread(target=ingest_watcher, daemon=True)
     t.start()
 
@@ -709,6 +766,7 @@ def admin_home(
             "enable_comments": get_setting("enable_comments", "1") == "1",
             "site_name": get_setting("site_name", "我的书库"),
             "theme": get_setting("theme", "light"),
+            "base_prefix": get_base_prefix(request),
         },
     )
 

@@ -25,6 +25,7 @@ case "$1" in
         fi
         ;;
     *)
+        echo "Unknown command: $1" > "$TRIM_TEMP_LOGFILE"
         exit 1
         ;;
 esac
