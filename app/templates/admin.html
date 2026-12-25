@@ -320,7 +320,7 @@
       <h1>{{ site_name }} · 管理台</h1>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <button type="button" class="btn" id="save-all-btn" onclick="saveAllEdits()">保存本页修改</button>
+      <button type="button" class="btn" id="save-all-btn" onclick="saveAllEdits()" disabled>保存本页修改</button>
       <a class="btn btn-light" href="/admin">刷新</a>
     </div>
   </div>
@@ -567,7 +567,7 @@
     </div>
   </div>
 </div>
-<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()">保存本页修改</button>
+<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()" disabled>保存本页修改</button>
 
 <script>
 
@@ -575,12 +575,14 @@
   var isSavingAll = false;
   function updateSaveBtn() {
     var count = Object.keys(dirtyIds).length;
-    var label = count > 0 ? '保存本页修改 (' + count + ')' : '保存本页修改';
+    var label = isSavingAll ? '保存中…' : (count > 0 ? '保存本页修改 (' + count + ')' : '保存本页修改');
+    var isDisabled = isSavingAll || count === 0;
     var btn = document.getElementById('save-all-btn');
     var fbtn = document.getElementById('save-all-float');
-    if (btn) btn.textContent = label;
-    if (fbtn) fbtn.textContent = label;
+    if (btn) { btn.disabled = isDisabled; btn.textContent = label; }
+    if (fbtn) { fbtn.disabled = isDisabled; fbtn.textContent = label; }
   }
+  updateSaveBtn();
   function markDirty(id) {
     dirtyIds[String(id)] = true;
     updateSaveBtn();
@@ -628,11 +630,8 @@
       showBatchMsg('当前没有需要保存的修改', false);
       return;
     }
-    var btn = document.getElementById('save-all-btn');
     isSavingAll = true;
-    var fbtn = document.getElementById('save-all-float');
-    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
-    if (fbtn) { fbtn.disabled = true; fbtn.textContent = '保存中…'; }
+    updateSaveBtn();
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/admin/batch-edit', true);
     xhr.setRequestHeader('Content-Type', 'application/json');
@@ -652,7 +651,7 @@
       } catch (e) {
         showBatchMsg('保存失败（HTTP ' + xhr.status + '）', true);
       }
-      if (btn) { btn.disabled = false; updateSaveBtn(); }
+      updateSaveBtn();
     };
     xhr.send(JSON.stringify({ items: items }));
   }
