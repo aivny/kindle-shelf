@@ -465,9 +465,9 @@
     <div class="pager" id="k-pager">
       <div class="pager-cell pager-prev">
         {% if total_pages > 1 and page > 1 %}
-          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Prev' if lang == 'en' else (LANG === 'en' ? 'Prev' : '上一页') }}</a>
+          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Prev' if lang == 'en' else '上一页' }}</a>
         {% else %}
-          <span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else (LANG === 'en' ? 'Prev' : '上一页') }}</span>
+          <span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else '上一页' }}</span>
         {% endif %}
       </div>
       <div class="pager-cell pager-mid">
@@ -475,9 +475,9 @@
       </div>
       <div class="pager-cell pager-next">
         {% if total_pages > 1 and page < total_pages %}
-          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Next' if lang == 'en' else (LANG === 'en' ? 'Next' : '下一页') }}</a>
+          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Next' if lang == 'en' else '下一页' }}</a>
         {% else %}
-          <span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else (LANG === 'en' ? 'Next' : '下一页') }}</span>
+          <span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else '下一页' }}</span>
         {% endif %}
       </div>
     </div>
@@ -534,11 +534,11 @@
     for (var j = 0; j < active.length; j++) { active[j].className = "entry"; }
     var prevHtml = (pages.length > 1 && curPage > 0)
       ? '<button type="button" id="p-prev">上一页</button>'
-      : '<span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else (LANG === 'en' ? 'Prev' : '上一页') }}</span>';
+      : '<span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else '上一页' }}</span>';
     var midHtml = '<span class="current">第 ' + (curPage + 1) + ' / ' + pages.length + ' 页</span>';
     var nextHtml = (pages.length > 1 && curPage < pages.length - 1)
       ? '<button type="button" id="p-next">下一页</button>'
-      : '<span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else (LANG === 'en' ? 'Next' : '下一页') }}</span>';
+      : '<span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else '下一页' }}</span>';
     var html =
       '<div class="pager-cell pager-prev">' + prevHtml + '</div>' +
       '<div class="pager-cell pager-mid">' + midHtml + '</div>' +
