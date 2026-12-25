@@ -1,325 +1,366 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="{{ theme }}">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{ site_name }}</title>
-<style>
-  :root {
-    --bg: #ffffff;
-    --ink: #000000;
-  }
-  body.dark {
-    --bg: #121212;
-    --ink: #eae6dc;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
-    line-height: 1.4;
-  }
-  .page {
-    padding: 10px 14px 8px;
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-  }
-  .top { flex-shrink: 0; }
-  .masthead {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    border-top: 2px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
-    padding: 6px 2px 5px;
-    margin-bottom: 6px;
-  }
-  .masthead h1 {
-    margin: 0;
-    font-size: 20px;
-    letter-spacing: 1.5px;
-  }
-  .masthead-links {
-    font-size: 12px;
-  }
-  .masthead-links a {
-    color: var(--ink);
-    text-decoration: underline;
-    font-weight: bold;
-  }
-  .search-form {
-    display: flex;
-    gap: 5px;
-    margin-bottom: 6px;
-  }
-  .search-form input {
-    flex: 1;
-    min-width: 0;
-    padding: 5px 8px;
-    font-size: 14px;
-    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    color: var(--ink);
-  }
-  .btn {
-    padding: 5px 12px;
-    font-size: 13px;
-    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
-    font-weight: bold;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: var(--bg);
-    cursor: pointer;
-    text-decoration: none;
-  }
-  .filter-bar {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    border-bottom: 1px solid var(--ink);
-    padding: 3px 0 6px;
-    margin-bottom: 2px;
-  }
-  .filter-select {
-    flex: 1;
-    min-width: 0;
-    padding: 4px 6px;
-    font-size: 12px;
-    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    color: var(--ink);
-  }
-  .list-area {
-    flex: 1;
-    overflow: hidden;
-  }
-  .entry {
-    border-bottom: 1px solid var(--ink);
-    padding: 7px 1px;
-  }
-  .entry-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  .entry-meta {
-    flex: 1;
-    min-width: 0;
-  }
-  .book-title {
-    font-size: 16px;
-    font-weight: bold;
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .book-info {
-    font-size: 12px;
-    margin: 1px 0 0 0;
-    opacity: 0.88;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .book-comment {
-    margin: 3px 0 0 0;
-    padding: 1px 0 1px 7px;
-    border-left: 2px solid var(--ink);
-    font-size: 12px;
-    font-style: italic;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .dl-btn {
-    flex-shrink: 0;
-    display: inline-block;
-    padding: 5px 10px;
-    font-size: 12px;
-    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
-    font-weight: bold;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: var(--bg);
-    text-decoration: none;
-  }
-  .empty {
-    padding: 28px 10px;
-    text-align: center;
-    font-size: 14px;
-  }
-  .bottom {
-    flex-shrink: 0;
-    border-top: 1px solid var(--ink);
-    padding-top: 7px;
-    text-align: center;
-    font-size: 12px;
-  }
-  .pager a, .pager span, .pager button {
-    display: inline-block;
-    padding: 4px 10px;
-    margin: 0 3px;
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    color: var(--ink);
-    text-decoration: none;
-    font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .pager .current {
-    background: var(--ink);
-    color: var(--bg);
-    font-weight: bold;
-  }
-  .hidden { display: none !important; }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>{{ site_name }}</title>
+  <style>
+    :root {
+      --bg: #f4f3ef;
+      --paper: #ffffff;
+      --ink: #1a1a18;
+      --ink-2: #52514c;
+      --ink-3: #85847e;
+      --line: #e6e3dc;
+      --line-strong: #1a1a18;
+      --pill-bg: #f7f6f2;
+      --active-bg: #1a1a18;
+      --active-ink: #ffffff;
+      --hover-bg: #faf9f6;
+      --serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    [data-theme="dark"] {
+      --bg: #111110;
+      --paper: #191917;
+      --ink: #ecebe6;
+      --ink-2: #b4b2aa;
+      --ink-3: #7d7c75;
+      --line: #2d2c28;
+      --line-strong: #ecebe6;
+      --pill-bg: #22221f;
+      --active-bg: #ecebe6;
+      --active-ink: #191917;
+      --hover-bg: #21211e;
+    }
 
-  .tab-bar {
-    display: flex;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
-    margin-bottom: 7px;
-  }
-  .tab-item {
-    flex: 1;
-    text-align: center;
-    padding: 6px 0;
-    font-size: 13px;
-    font-weight: bold;
-    color: var(--ink);
-    text-decoration: none;
-    border-bottom: 3px solid transparent;
-    opacity: 0.6;
-  }
-  .tab-item.active {
-    border-bottom-color: var(--ink);
-    opacity: 1;
-  }
-  .tag-bar {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 5px;
-    padding: 1px 0 6px;
-    margin-bottom: 2px;
-  }
-  .tag-pill {
-    flex-shrink: 0;
-    display: inline-block;
-    padding: 2px 7px;
-    font-size: 11px;
-    border: 1px solid var(--ink);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .tag-pill.active {
-    background: var(--ink);
-    color: var(--bg);
-    font-weight: bold;
-  }
-  .stats-wrap {
-    flex: 1;
-    overflow-y: auto;
-    padding: 4px 0;
-  }
-  .stat-card {
-    border: 1.5px solid var(--ink);
-    padding: 10px 12px;
-    margin-bottom: 10px;
-  }
-  .stat-card h3 {
-    margin: 0 0 8px 0;
-    padding-bottom: 5px;
-    font-size: 14px;
-    border-bottom: 1px solid var(--ink);
-    letter-spacing: 0.5px;
-  }
-  .stat-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    padding: 4px 0;
-    border-bottom: 1px dotted #999;
-  }
-  .stat-row:last-child { border-bottom: none; }
-  .dist-bar {
-    display: flex;
-    width: 100%;
-    height: 18px;
-    border: 1px solid var(--ink);
-    overflow: hidden;
-    margin-bottom: 6px;
-  }
-  .dist-seg {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 9px;
-    font-weight: bold;
-    background: var(--ink);
-    color: var(--bg);
-    border-right: 1px solid var(--bg);
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  .dist-seg:last-child { border-right: none; }
-  .dist-legend { font-size: 11px; line-height: 1.6; }
-  .dist-legend span { margin-right: 8px; display: inline-block; }
-</style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 560px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: var(--paper);
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 580px) {
+      .shell { border-left: none; border-right: none; }
+    }
+
+    .top-bar { padding: 22px 20px 14px; }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .site-title {
+      font-family: var(--serif);
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+    .theme-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      background: var(--pill-bg);
+      color: var(--ink);
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .theme-icon-btn:hover, .theme-icon-btn:active {
+      border-color: var(--ink);
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .meta-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border: 1px solid var(--line);
+      background: var(--pill-bg);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabs {
+      display: flex;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .tab-item {
+      flex: 1;
+      text-align: center;
+      padding: 12px 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-3);
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .tab-item.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--line-strong);
+    }
+
+    .controls {
+      padding: 16px 20px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      font-family: var(--sans);
+      font-size: 14px;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      outline: none;
+      border-radius: 0;
+      -webkit-appearance: none;
+    }
+    .search-input::placeholder { color: var(--ink-3); }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 12px;
+    }
+    .tag-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      text-decoration: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .tag-pill.active {
+      background: var(--active-bg);
+      color: var(--active-ink);
+      border-color: var(--active-bg);
+      font-weight: 600;
+    }
+
+    .select-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .select-box {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 0;
+      outline: none;
+    }
+
+    .list-area {
+      flex: 1;
+      min-height: 0;
+    }
+    a.entry {
+      display: block;
+      padding: 17px 20px;
+      border-bottom: 1px solid var(--line);
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+    }
+    a.entry:hover, a.entry:active {
+      background: var(--hover-bg);
+    }
+    .entry.hidden { display: none; }
+
+    .book-title {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--ink);
+      word-break: break-word;
+    }
+    .book-author {
+      margin-top: 4px;
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .book-comment {
+      margin-top: 7px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-style: italic;
+      line-height: 1.55;
+      color: var(--ink-2);
+    }
+    .book-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .book-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border: 1px solid var(--line);
+      background: var(--pill-bg);
+      color: var(--ink-3);
+      font-size: 11.5px;
+    }
+
+    .empty {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 14px;
+    }
+    .empty a { color: var(--ink); font-weight: 600; }
+
+    .stats-wrap {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .stat-card {
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      background: var(--paper);
+    }
+    .stat-card h3 {
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: var(--ink);
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      gap: 12px;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-row .s-label { color: var(--ink-2); }
+    .stat-row .s-val {
+      color: var(--ink);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .bottom {
+      padding: 14px 20px;
+      border-top: 1px solid var(--line);
+      background: var(--paper);
+    }
+    .pager {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pager a, .pager button {
+      padding: 5px 12px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--sans);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .pager .current { color: var(--ink-2); }
+  </style>
 </head>
-<body class="{% if theme == 'dark' %}dark{% endif %}">
-<div class="page" id="page-root">
-  <div class="top" id="k-top">
-    <div class="masthead">
-      <h1>{{ site_name }}</h1>
-      <div class="masthead-links">
-        共 {{ total }} 本 · <a href="/theme/toggle?next=/">{% if theme == "dark" %}切换到浅色{% else %}切换到深色{% endif %}</a> · <a href="/admin">管理后台</a>{% if q or selected_author %} · <a href="/">清除</a>{% endif %}
+<body>
+<div class="shell" id="page-root">
+  <div id="k-top">
+    <div class="top-bar">
+      <div class="header-row">
+        <div class="site-title">{{ site_name }}</div>
+        <a class="theme-icon-btn" href="/theme/toggle?next=/" aria-label="切换深浅色模式" title="{% if theme == "dark" %}浅色模式{% else %}深色模式{% endif %}">
+          {% if theme == "dark" %}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>{% else %}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>{% endif %}
+        </a>
+      </div>
+      <div class="meta-pills">
+        <span class="meta-pill">{{ stats.total_books }} 本</span>
+        {% if q or selected_author or selected_tag %}
+          <a class="meta-pill" href="/" style="text-decoration:none;color:var(--ink);">清除筛选 ×</a>
+        {% endif %}
       </div>
     </div>
 
-    <div class="tab-bar">
-      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}">书架</a>
+    <div class="tabs">
+      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">书架</a>
       <a class="tab-item {% if active_tab == 'stats' %}active{% endif %}" href="/?tab=stats">统计</a>
     </div>
 
     {% if active_tab == 'shelf' %}
-    <form class="search-form" method="get" action="/" id="search-form">
-      <input type="hidden" name="sort" value="{{ sort }}">
-      {% if selected_author %}<input type="hidden" name="author" value="{{ selected_author }}">{% endif %}
-      <input type="text" name="q" value="{{ q }}" placeholder="搜索书名或作者…">
-      <button class="btn" type="submit">搜索</button>
-    </form>
+    <form class="controls" method="get" action="/" id="filter-form">
+      <input type="hidden" name="tab" value="shelf">
+      {% if selected_tag %}<input type="hidden" name="tag" value="{{ selected_tag }}">{% endif %}
+      <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="搜索书名或作者…" enterkeyhint="search">
 
-    <form class="filter-bar" method="get" action="/" id="filter-form">
-      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
-      <select class="filter-select" name="sort" onchange="this.form.submit()">
-        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>排序：最新收录</option>
-        <option value="author" {% if sort == 'author' %}selected{% endif %}>排序：作者首字母</option>
-        <option value="title" {% if sort == 'title' %}selected{% endif %}>排序：书名</option>
-      </select>
-      <select class="filter-select" name="author" onchange="this.form.submit()">
-        <option value="" {% if not selected_author %}selected{% endif %}>作者：全部</option>
-        {% for a in authors %}
-          <option value="{{ a.name }}" {% if selected_author == a.name %}selected{% endif %}>{{ a.initial }} · {{ a.name }} ({{ a.count }})</option>
+      {% if stats.tag_dist %}
+      <div class="tag-row">
+        <a class="tag-pill {% if not selected_tag %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}">全部 ({{ stats.total_books }})</a>
+        {% for t in stats.tag_dist %}
+          <a class="tag-pill {% if selected_tag == t.name %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}&tag={{ t.name | urlencode }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }})</a>
         {% endfor %}
-      </select>
+      </div>
+      {% endif %}
+
+      <div class="select-row">
+        <select class="select-box" name="sort" onchange="this.form.submit()">
+          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>最新收录</option>
+          <option value="author" {% if sort == 'author' %}selected{% endif %}>按作者排序</option>
+          <option value="title" {% if sort == 'title' %}selected{% endif %}>按书名排序</option>
+        </select>
+        <select class="select-box" name="author" onchange="this.form.submit()">
+          <option value="">全部作者 ({{ authors | length }})</option>
+          {% for a in authors %}
+            <option value="{{ a.name }}" {% if selected_author == a.name %}selected{% endif %}>{{ a.initial }} · {{ a.name }} ({{ a.count }})</option>
+          {% endfor %}
+        </select>
+      </div>
     </form>
-    {% if stats.tag_dist %}
-    <div class="tag-bar">
-      <a class="tag-pill {% if not selected_tag %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}">全部</a>
-      {% for t in stats.tag_dist %}
-        <a class="tag-pill {% if selected_tag == t.name %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}&tag={{ t.name | urlencode }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }})</a>
-      {% endfor %}
-    </div>
-    {% endif %}
     {% endif %}
   </div>
 
@@ -327,23 +368,23 @@
   <div class="stats-wrap">
     <div class="stat-card">
       <h3>概览</h3>
-      <div class="stat-row"><span>总书数</span><strong>{{ stats.total_books }} 本</strong></div>
-      <div class="stat-row"><span>总大小</span><strong>{{ stats.total_size }}</strong></div>
+      <div class="stat-row"><span class="s-label">总书数</span><span class="s-val">{{ stats.total_books }} 本</span></div>
+      <div class="stat-row"><span class="s-label">总大小</span><span class="s-val">{{ stats.total_size }}</span></div>
     </div>
     <div class="stat-card">
-      <h3>标签分类</h3>
+      <h3>标签分布</h3>
       {% for t in stats.tag_dist %}
-        <div class="stat-row"><span>{{ t.name }}</span><strong>{{ t.count }} ({{ t.pct }}%)</strong></div>
+        <div class="stat-row"><span class="s-label">{{ t.name }}</span><span class="s-val">{{ t.count }} ({{ t.pct }}%)</span></div>
       {% else %}
-        <div class="stat-row"><span>暂无数据</span><strong>—</strong></div>
+        <div class="stat-row"><span class="s-label">暂无数据</span><span class="s-val">—</span></div>
       {% endfor %}
     </div>
     <div class="stat-card">
       <h3>最近添加</h3>
       {% for r in stats.recent_books %}
-        <div class="stat-row"><span>{{ r.title }}</span><span>{{ r.date }}</span></div>
+        <div class="stat-row"><span>{{ r.title }}</span><span class="s-label">{{ r.date }}</span></div>
       {% else %}
-        <div class="stat-row"><span>暂无数据</span><span>—</span></div>
+        <div class="stat-row"><span class="s-label">暂无数据</span><span class="s-val">—</span></div>
       {% endfor %}
     </div>
   </div>
@@ -351,47 +392,49 @@
   <div class="list-area" id="k-list">
     {% if all_books %}
       {% for book in all_books %}
-        <div class="entry" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
-          <div class="entry-head">
-            <div class="entry-meta">
-              <div class="book-title">{{ book.title }}</div>
-              <div class="book-info">[{{ book.author_initial }}] {{ book.author }} · {{ book.size }}</div>
-            </div>
-            <a class="dl-btn" href="/download/{{ book.id }}.{{ book.ext | lower }}">↓</a>
-          </div>
+        <a class="entry" href="/download/{{ book.id }}.{{ book.ext | lower }}" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
+          <div class="book-title">{{ book.title }}</div>
+          <div class="book-author">{{ book.author }}</div>
           {% if enable_comments and book.comment %}
-            <div class="book-comment">{{ book.comment }}</div>
+            <div class="book-comment">“{{ book.comment }}”</div>
           {% endif %}
-        </div>
+          {% if book.tags %}
+            <div class="book-tags">
+              {% for bt in book.tags.replace(',', '，').split('，') %}
+                {% if bt.strip() %}
+                  <span class="book-tag">{{ bt.strip() }}</span>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+        </a>
       {% endfor %}
     {% else %}
       <div class="empty">
-        {% if q %}
-          没有找到包含“{{ q }}”的书。
+        {% if q or selected_author or selected_tag %}
+          没有符合条件的书，<a href="/">查看全部</a>。
         {% else %}
-          书库为空，请在电脑端打开 <a href="/admin" style="color:var(--ink);font-weight:bold;">管理后台</a> 上传，或把书放进监控目录。
+          书库为空，请在电脑端打开管理后台上传，或把书放进监控目录。
         {% endif %}
       </div>
     {% endif %}
   </div>
-
   {% endif %}
 
   <div class="bottom" id="k-bottom" {% if active_tab == "stats" %}style="display:none;"{% endif %}>
     <div class="pager" id="k-pager">
       {% if total_pages > 1 %}
         {% if page > 1 %}
-          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">上一页</a>
+          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}">上一页</a>
         {% endif %}
         <span class="current">第 {{ page }} / {{ total_pages }} 页</span>
         {% if page < total_pages %}
-          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">下一页</a>
+          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}">下一页</a>
         {% endif %}
       {% else %}
         <span class="current">第 1 / 1 页</span>
       {% endif %}
     </div>
-    <div style="margin-top:5px;font-size:11px;opacity:0.7;">点击任意书目或 ↓ 即可下载</div>
   </div>
 </div>
 
@@ -414,13 +457,10 @@
 
   function computePages() {
     var vh = window.innerHeight || document.documentElement.clientHeight || 600;
-    var avail = vh - topEl.offsetHeight - botEl.offsetHeight - 24;
-    if (avail < 80) avail = 80;
+    var avail = vh - topEl.offsetHeight - botEl.offsetHeight - 8;
+    if (avail < 120) avail = 120;
 
-    // Make all items measurable without scrolling
-    for (var i = 0; i < items.length; i++) {
-      items[i].className = "entry";
-    }
+    for (var i = 0; i < items.length; i++) { items[i].className = "entry"; }
     pages = [];
     var bucket = [];
     var used = 0;
@@ -442,13 +482,9 @@
   }
 
   function renderPage() {
-    for (var i = 0; i < items.length; i++) {
-      items[i].className = "entry hidden";
-    }
+    for (var i = 0; i < items.length; i++) { items[i].className = "entry hidden"; }
     var active = pages[curPage] || [];
-    for (var j = 0; j < active.length; j++) {
-      active[j].className = "entry";
-    }
+    for (var j = 0; j < active.length; j++) { active[j].className = "entry"; }
     var html = "";
     if (pages.length > 1) {
       if (curPage > 0) html += '<button type="button" id="p-prev">上一页</button>';
@@ -464,15 +500,9 @@
     if (nextBtn) nextBtn.onclick = function () { curPage++; renderPage(); };
   }
 
-  // Apply height clamp so Kindle browser never scrolls
-  document.getElementById("page-root").style.height = (window.innerHeight || document.documentElement.clientHeight || 600) + "px";
   computePages();
-
   if (window.addEventListener) {
-    window.addEventListener("resize", function () {
-      document.getElementById("page-root").style.height = (window.innerHeight || document.documentElement.clientHeight || 600) + "px";
-      computePages();
-    });
+    window.addEventListener("resize", computePages);
   }
 })();
 </script>

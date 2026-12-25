@@ -159,6 +159,14 @@
   .upload-bar-track { width: 100%; height: 8px; background: var(--line); border: 1px solid var(--border); overflow: hidden; }
   .upload-bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear; }
   .upload-bar-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .upload-queue { margin-top: 10px; border-top: 1px solid var(--border); display: none; }
+  .upload-queue.active { display: block; }
+  .upload-q-item { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .upload-q-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; align-items: baseline; }
+  .upload-q-name { word-break: break-all; font-weight: 500; }
+  .upload-q-state { flex-shrink: 0; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .upload-q-bar { width: 100%; height: 4px; background: var(--line); margin-top: 5px; overflow: hidden; }
+  .upload-q-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
   input[type="file"] {
     flex: 1; min-width: 220px; padding: 8px 10px;
     border: 1px dashed var(--muted); background: var(--paper);
@@ -254,7 +262,6 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a class="btn btn-light" href="/admin">刷新</a>
-      <a class="btn" href="/">返回书库</a>
     </div>
   </div>
   <div class="sub-rule"></div>
@@ -328,6 +335,7 @@
         <input id="upload-files" type="file" name="files" multiple required accept=".epub,.azw3,.mobi,.azw,.prc,.txt,.html,.htm,.pdf,.docx,.rtf,.fb2">
         <button id="upload-submit" class="btn" type="submit">上传并转换</button>
       </div>
+      <div id="upload-queue" class="upload-queue"></div>
       <div id="upload-progress" class="upload-progress">
         <div class="upload-bar-track"><div id="upload-bar-fill" class="upload-bar-fill"></div></div>
         <div class="upload-bar-meta">
@@ -384,7 +392,7 @@
         <thead>
           <tr>
             <th style="width:34px;">选</th>
-            <th style="width:62px;">编号</th>
+            <th style="width:88px;">编号</th>
             <th style="min-width:240px;">书名 / 作者{% if enable_comments %} / 一句话评语{% endif %}</th>
             <th>原文件</th>
             <th>状态 / 大小</th>
@@ -395,9 +403,16 @@
           {% for book in books %}
           <tr>
             <td><input type="checkbox" class="book-chk" value="{{ book.id }}" data-title="{{ book.title }}" onchange="syncBatchState()"></td>
-            <td>№ {{ "%03d"|format(book.id) }}</td>
             <td>
-              <form method="post" action="/admin/edit/{{ book.id }}">
+              <div style="display:flex;align-items:center;gap:3px;">
+                <span style="font-size:12px;color:var(--muted);">№</span>
+                <input type="number" name="new_id" form="edit-form-{{ book.id }}" min="1" value="{{ book.id }}"
+                       style="width:58px;padding:3px 5px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;"
+                       title="修改编号后点右侧「保存」生效">
+              </div>
+            </td>
+            <td>
+              <form id="edit-form-{{ book.id }}" method="post" action="/admin/edit/{{ book.id }}">
                 <input class="edit-input" type="text" name="title" value="{{ book.title }}" placeholder="书名">
                 <input class="edit-input" type="text" name="author" value="{{ book.author }}" placeholder="作者">
                 <input type="hidden" name="tags" id="tags-val-{{ book.id }}" value="{{ book.tags }}">
@@ -574,58 +589,180 @@
     var form = document.getElementById('upload-form');
     var input = document.getElementById('upload-files');
     var btn = document.getElementById('upload-submit');
+    var queueEl = document.getElementById('upload-queue');
     var wrap = document.getElementById('upload-progress');
     var fill = document.getElementById('upload-bar-fill');
     var statusText = document.getElementById('upload-status-text');
     var pctText = document.getElementById('upload-pct-text');
-    if (!form || !input || !btn) return;
+    if (!form || !input || !btn || !queueEl) return;
 
     function fmtMB(bytes) {
       return (bytes / 1048576).toFixed(1) + ' MB';
     }
 
+    function renderSelectedQueue(files) {
+      queueEl.innerHTML = '';
+      if (!files || !files.length) {
+        queueEl.classList.remove('active');
+        return;
+      }
+      queueEl.classList.add('active');
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        var item = document.createElement('div');
+        item.className = 'upload-q-item';
+        var head = document.createElement('div');
+        head.className = 'upload-q-head';
+        var name = document.createElement('span');
+        name.className = 'upload-q-name';
+        name.textContent = (i + 1) + '. ' + f.name;
+        var st = document.createElement('span');
+        st.className = 'upload-q-state';
+        st.id = 'uq-state-' + i;
+        st.textContent = '待上传 · ' + fmtMB(f.size);
+        head.appendChild(name);
+        head.appendChild(st);
+        var bar = document.createElement('div');
+        bar.className = 'upload-q-bar';
+        var bfill = document.createElement('div');
+        bfill.className = 'upload-q-fill';
+        bfill.id = 'uq-fill-' + i;
+        bar.appendChild(bfill);
+        item.appendChild(head);
+        item.appendChild(bar);
+        queueEl.appendChild(item);
+      }
+    }
+
+    input.addEventListener('change', function () {
+      renderSelectedQueue(input.files);
+      wrap.classList.remove('active');
+    });
+
+    function uploadOne(file, idx) {
+      return new Promise(function (resolve) {
+        var st = document.getElementById('uq-state-' + idx);
+        var bfill = document.getElementById('uq-fill-' + idx);
+        if (st) st.textContent = '上传中 0%';
+        var fd = new FormData();
+        fd.append('files', file);
+        fd.append('defer', '1');
+        var xhr = new XMLHttpRequest();
+        xhr.upload.addEventListener('progress', function (ev) {
+          if (!ev.lengthComputable) return;
+          var pct = Math.min(100, Math.round(ev.loaded * 100 / ev.total));
+          if (bfill) bfill.style.width = pct + '%';
+          if (st) st.textContent = '上传中 ' + pct + '%（' + fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total) + '）';
+        });
+        xhr.addEventListener('load', function () {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            if (bfill) bfill.style.width = '100%';
+            if (st) st.textContent = '已上传，等待统一转码';
+            resolve(true);
+          } else {
+            if (st) st.textContent = '失败（HTTP ' + xhr.status + '）';
+            resolve(false);
+          }
+        });
+        xhr.addEventListener('error', function () {
+          if (st) st.textContent = '网络中断';
+          resolve(false);
+        });
+        xhr.open('POST', form.action, true);
+        xhr.send(fd);
+      });
+    }
+
     form.addEventListener('submit', function (e) {
-      if (!input.files || !input.files.length) return;
+      var files = input.files;
+      if (!files || !files.length) return;
       e.preventDefault();
-      var fd = new FormData(form);
-      var xhr = new XMLHttpRequest();
+      var total = files.length;
+      renderSelectedQueue(files);
       btn.disabled = true;
       btn.textContent = '上传中…';
       wrap.classList.add('active');
       fill.style.width = '0%';
-      pctText.textContent = '0%';
-      statusText.textContent = '正在上传 ' + input.files.length + ' 个文件…';
+      pctText.textContent = '0 / ' + total;
+      statusText.textContent = '全部上传完成后才会开始后台转码';
 
-      xhr.upload.addEventListener('progress', function (ev) {
-        if (!ev.lengthComputable) return;
-        var pct = Math.min(100, Math.round(ev.loaded * 100 / ev.total));
-        fill.style.width = pct + '%';
-        pctText.textContent = pct + '%';
-        statusText.textContent = '正在上传：' + fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total);
-      });
+      var okCount = 0;
+      var failCount = 0;
+      var idx = 0;
 
-      xhr.addEventListener('load', function () {
-        if (xhr.status >= 200 && xhr.status < 400) {
-          fill.style.width = '100%';
-          pctText.textContent = '100%';
-          statusText.textContent = '上传完成，正在刷新列表…';
-          window.location.href = xhr.responseURL || '/admin';
-        } else {
-          btn.disabled = false;
-          btn.textContent = '上传并转换';
-          statusText.textContent = '上传失败（HTTP ' + xhr.status + '），请重试';
+      function next() {
+        if (idx >= total) {
+          var commit = new XMLHttpRequest();
+          commit.open('POST', '/admin/upload/commit', true);
+          commit.addEventListener('load', function () {
+            var msg = '已上传 ' + okCount + ' 本书' + (failCount ? '，失败 ' + failCount + ' 本' : '') + '，后台已开始统一转码';
+            window.location.href = '/admin?msg=' + encodeURIComponent(msg);
+          });
+          commit.addEventListener('error', function () {
+            window.location.href = '/admin';
+          });
+          commit.send();
+          return;
         }
-      });
-
-      xhr.addEventListener('error', function () {
-        btn.disabled = false;
-        btn.textContent = '上传并转换';
-        statusText.textContent = '网络中断，上传失败，请重试';
-      });
-
-      xhr.open('POST', form.action, true);
-      xhr.send(fd);
+        var curIdx = idx++;
+        uploadOne(files[curIdx], curIdx).then(function (ok) {
+          if (ok) okCount++; else failCount++;
+          var done = okCount + failCount;
+          fill.style.width = Math.round(done * 100 / total) + '%';
+          pctText.textContent = done + ' / ' + total;
+          next();
+        });
+      }
+      next();
     });
+  })();
+  (function () {
+    var initReady = null;
+    var initError = null;
+    var initBusy = null;
+    var isEditing = false;
+
+    document.addEventListener('focusin', function (e) {
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') isEditing = true;
+    });
+    document.addEventListener('focusout', function () {
+      setTimeout(function () {
+        var ae = document.activeElement;
+        var tag = (ae && ae.tagName) ? ae.tagName.toLowerCase() : '';
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') isEditing = false;
+      }, 200);
+    });
+
+    function checkStatus() {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/admin/status', true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4 || xhr.status !== 200) return;
+        try {
+          var s = JSON.parse(xhr.responseText);
+          if (initReady === null) {
+            initReady = s.ready;
+            initError = s.error;
+            initBusy = s.busy || s.converting > 0;
+            return;
+          }
+          var countChanged = (s.ready !== initReady || s.error !== initError);
+          var finished = (initBusy && !s.busy && s.converting === 0);
+          if (s.busy || s.converting > 0) {
+            initBusy = true;
+          }
+          if ((countChanged || finished) && !isEditing) {
+            window.location.reload();
+          }
+        } catch (err) {}
+      };
+      xhr.send();
+    }
+
+    // Poll every 2.5s when converting, or every 5s when idle (so watch-folder drops auto-refresh too)
+    checkStatus();
+    setInterval(checkStatus, 3000);
   })();
 </script>
 </body>

@@ -250,7 +250,7 @@ def run_calibre_convert(input_path: Path, output_path: Path, title: str = "", au
     if out_ext == ".mobi":
         # Default Calibre writes legacy MOBI6 only, which strips CSS, headings, and breaks TOC.
         # 'both' produces joint MOBI6+KF8 like kindlegen.
-        cmd += ["--mobi-file-type", "both", "--toc-title", "目录"]
+        cmd += ["--mobi-file-type", "both", "--mobi-keep-original-images", "--share-not-sync", "--toc-title", "目录"]
     elif out_ext in (".azw3", ".epub"):
         cmd += ["--toc-title", "目录"]
     if title:
@@ -679,9 +679,10 @@ def admin_home(
 
 
 @app.post("/admin/upload")
-async def admin_upload(files: list[UploadFile] = File(...)):
+async def admin_upload(files: list[UploadFile] = File(...), defer: str = Form("0")):
     saved = 0
     skipped = 0
+    should_defer = defer in ("1", "true", "yes")
     for uf in files:
         if not uf.filename:
             continue
@@ -690,16 +691,52 @@ async def admin_upload(files: list[UploadFile] = File(...)):
             skipped += 1
             continue
         safe_name = sanitize_filename(Path(uf.filename).stem) + ext
-        dest = WORK_DIR / f"stage_{uuid.uuid4().hex[:8]}_{safe_name}"
+        # When defer=1, write with .uploading suffix so ingest_watcher waits until the whole batch completes
+        suffix = ".uploading" if should_defer else ""
+        dest = WORK_DIR / f"stage_{uuid.uuid4().hex[:8]}_{safe_name}{suffix}"
         with open(dest, "wb") as f:
             while chunk := await uf.read(1024 * 1024):
                 f.write(chunk)
         saved += 1
 
+    if should_defer:
+        return {"ok": True, "saved": saved, "skipped": skipped}
+
     tip = f"已接收 {saved} 本书，后台正在自动处理为 Kindle 可下载格式"
     if skipped:
         tip += f"（已跳过 {skipped} 个不支持的文件；当前支持 EPUB/AZW3/MOBI/AZW/PRC/TXT/HTML/PDF/DOCX/RTF/FB2）"
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
+
+
+@app.post("/admin/upload/commit")
+def admin_upload_commit():
+    """Rename all staged .uploading files to their real extensions so conversion starts together after upload."""
+    committed = 0
+    for item in sorted(WORK_DIR.glob("*.uploading")):
+        if not item.is_file():
+            continue
+        real_name = item.name[:-len(".uploading")]
+        if Path(real_name).suffix.lower() in SUPPORTED_EXTS:
+            try:
+                item.rename(WORK_DIR / real_name)
+                committed += 1
+            except OSError:
+                pass
+    return {"ok": True, "committed": committed}
+
+
+def sync_books_sequence(conn: sqlite3.Connection):
+    """Keep sqlite_sequence aligned with current MAX(id) so IDs roll back cleanly."""
+    try:
+        max_id = conn.execute("SELECT COALESCE(MAX(id), 0) FROM books").fetchone()[0]
+        if max_id == 0:
+            conn.execute("DELETE FROM sqlite_sequence WHERE name = 'books'")
+        else:
+            updated = conn.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'books'", (max_id,)).rowcount
+            if updated == 0:
+                conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('books', ?)", (max_id,))
+    except sqlite3.OperationalError:
+        pass
 
 
 @app.post("/admin/edit/{book_id}")
@@ -709,35 +746,71 @@ def admin_edit(
     author: str = Form(...),
     comment: str | None = Form(None),
     tags: str | None = Form(None),
+    new_id: str | None = Form(None),
 ):
     new_author = author.strip() or "未知作者"
     ini, sk = compute_author_sort(new_author)
+    target_id = book_id
+    if new_id is not None and new_id.strip() != "":
+        if not new_id.strip().isdigit() or int(new_id.strip()) < 1:
+            return RedirectResponse(url=f"/admin?msg={quote('编号必须是大于等于 1 的整数')}", status_code=303)
+        target_id = int(new_id.strip())
+
     with db_lock:
         conn = get_conn()
+        row = conn.execute("SELECT file_name FROM books WHERE id = ?", (book_id,)).fetchone()
+        if not row:
+            conn.close()
+            return RedirectResponse(url=f"/admin?msg={quote('未找到该书籍')}", status_code=303)
+
+        new_file_name = row["file_name"] or ""
+        if target_id != book_id:
+            conflict = conn.execute("SELECT title FROM books WHERE id = ?", (target_id,)).fetchone()
+            if conflict:
+                conn.close()
+                ct = conflict["title"]
+                return RedirectResponse(
+                    url=f"/admin?msg={quote(f'编号 {target_id} 已被《{ct}》占用，请换一个编号')}",
+                    status_code=303,
+                )
+            if new_file_name:
+                old_fp = LIBRARY_DIR / new_file_name
+                if new_file_name.startswith(f"{book_id}_"):
+                    candidate_name = f"{target_id}_" + new_file_name[len(f"{book_id}_"):]
+                else:
+                    candidate_name = f"{target_id}_{sanitize_filename(title.strip() or 'book')}{Path(new_file_name).suffix}"
+                new_fp = LIBRARY_DIR / candidate_name
+                if old_fp.exists():
+                    shutil.move(str(old_fp), str(new_fp))
+                new_file_name = candidate_name
+
         clean_tags = "，".join(parse_tags(tags)) if tags is not None else None
         if comment is not None and clean_tags is not None:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ?, tags = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, comment.strip(), clean_tags, book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ?, tags = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, comment.strip(), clean_tags, book_id),
             )
         elif clean_tags is not None:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ?, tags = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, clean_tags, book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, tags = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, clean_tags, book_id),
             )
         elif comment is not None:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, comment.strip(), book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ?, comment = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, comment.strip(), book_id),
             )
         else:
             conn.execute(
-                "UPDATE books SET title = ?, author = ?, author_initial = ?, author_sort = ? WHERE id = ?",
-                (title.strip() or "未命名", new_author, ini, sk, book_id),
+                "UPDATE books SET id = ?, file_name = ?, title = ?, author = ?, author_initial = ?, author_sort = ? WHERE id = ?",
+                (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, book_id),
             )
+        if target_id != book_id:
+            sync_books_sequence(conn)
         conn.commit()
         conn.close()
-    return RedirectResponse(url=f"/admin?msg={quote('已保存修改')}", status_code=303)
+    msg = f"已保存修改（编号已改为 {target_id}）" if target_id != book_id else "已保存修改"
+    return RedirectResponse(url=f"/admin?msg={quote(msg)}", status_code=303)
 
 
 @app.post("/admin/delete/{book_id}")
@@ -746,6 +819,7 @@ def admin_delete(book_id: int):
         conn = get_conn()
         row = conn.execute("SELECT file_name FROM books WHERE id = ?", (book_id,)).fetchone()
         conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+        sync_books_sequence(conn)
         conn.commit()
         conn.close()
     if row and row["file_name"]:
@@ -773,6 +847,7 @@ def admin_batch_delete(ids: list[int] = Form(default=[])):
             f"DELETE FROM books WHERE id IN ({placeholders})",
             ids,
         )
+        sync_books_sequence(conn)
         conn.commit()
         conn.close()
     for row in rows:
@@ -820,6 +895,23 @@ def toggle_theme_public(next: str = Query("/")):
     set_setting("theme", nxt)
     safe_next = next if next.startswith("/") else "/"
     return RedirectResponse(url=safe_next, status_code=303)
+
+
+@app.get("/admin/status")
+def admin_status():
+    with db_lock:
+        conn = get_conn()
+        converting = conn.execute("SELECT COUNT(*) FROM books WHERE status = 'converting'").fetchone()[0]
+        ready = conn.execute("SELECT COUNT(*) FROM books WHERE status = 'ready'").fetchone()[0]
+        error = conn.execute("SELECT COUNT(*) FROM books WHERE status = 'error'").fetchone()[0]
+        conn.close()
+    return {
+        "busy": converter_status["busy"],
+        "current_file": converter_status["current_file"],
+        "converting": converting,
+        "ready": ready,
+        "error": error,
+    }
 
 
 @app.get("/healthz")
