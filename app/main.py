@@ -434,45 +434,63 @@ def kindle_home(
         like = f"%{q_strip}%"
         where_parts.append("(title LIKE ? OR author LIKE ?)")
         params.extend([like, like])
-    if author_strip:
-        where_parts.append("author = ?")
-        params.append(author_strip)
     where_sql = " AND ".join(where_parts)
 
     with db_lock:
         conn = get_conn()
-        total = conn.execute(f"SELECT COUNT(*) FROM books WHERE {where_sql}", params).fetchone()[0]
-        all_rows = conn.execute(
+        candidate_rows = conn.execute(
             f"SELECT * FROM books WHERE {where_sql} ORDER BY {order_sql}",
             params,
-        ).fetchall()
-        rows = all_rows[offset:offset + per_page]
-        author_rows = conn.execute(
-            """
-            SELECT author, author_initial, author_sort, COUNT(*) as cnt
-            FROM books
-            WHERE status = 'ready'
-            GROUP BY author
-            ORDER BY author_sort ASC, author ASC
-            """
         ).fetchall()
         stats_rows = conn.execute(
             "SELECT id, title, file_size, tags, created_at FROM books WHERE status = 'ready' ORDER BY id DESC"
         ).fetchall()
         conn.close()
 
-    # Apply multi-tag INTERSECTION (AND) filter in Python
+    # Step 1: Apply multi-tag INTERSECTION (AND) filter before computing available authors
     if selected_tags:
-        filtered_rows = []
-        for r in all_rows:
+        after_tag_rows = []
+        for r in candidate_rows:
             book_tags = set(parse_tags(r["tags"] or ""))
             if not book_tags:
                 book_tags.add("未分类")
             if all(st in book_tags for st in selected_tags):
-                filtered_rows.append(r)
-        all_rows = filtered_rows
-        total = len(all_rows)
-        rows = all_rows[offset:offset + per_page]
+                after_tag_rows.append(r)
+    else:
+        after_tag_rows = candidate_rows
+
+    # Step 2: Build available authors dropdown strictly from current tag/search subset
+    author_map: dict[str, dict] = {}
+    for r in after_tag_rows:
+        aname = r["author"] or "未知作者"
+        if aname not in author_map:
+            author_map[aname] = {
+                "author": aname,
+                "author_initial": r["author_initial"] or "#",
+                "author_sort": r["author_sort"] or aname,
+                "cnt": 0,
+            }
+        author_map[aname]["cnt"] += 1
+    author_rows = sorted(
+        author_map.values(),
+        key=lambda x: (x["author_sort"], x["author"]),
+    )
+
+    # Clear author filter if that author has zero books in the current tag/search subset
+    if author_strip and author_strip not in author_map:
+        author_strip = ""
+
+    # Step 3: Filter by author and paginate
+    if author_strip:
+        all_rows = [r for r in after_tag_rows if (r["author"] or "未知作者") == author_strip]
+    else:
+        all_rows = after_tag_rows
+    total = len(all_rows)
+    total_pages_tmp = max(1, (total + per_page - 1) // per_page)
+    if page > total_pages_tmp:
+        page = total_pages_tmp
+        offset = (page - 1) * per_page
+    rows = all_rows[offset:offset + per_page]
 
     # Compute library stats & tag counts
     total_ready_count = len(stats_rows)
