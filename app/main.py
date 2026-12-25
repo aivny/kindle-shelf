@@ -147,6 +147,11 @@ def sanitize_filename(name: str) -> str:
     return cleaned or f"book_{uuid.uuid4().hex[:8]}"
 
 
+def strip_stage_prefix(name: str) -> str:
+    """Strip internal staging prefix stage_<8hex>_ so source_name keeps the original filename."""
+    return re.sub(r"^stage_[0-9a-f]{8}_", "", name)
+
+
 
 
 def parse_tags(raw: str) -> list[str]:
@@ -281,7 +286,7 @@ def process_single_file(src_path: Path, original_name: str | None = None):
     ext = src_path.suffix.lower()
     if ext not in SUPPORTED_EXTS:
         return
-    display_src = original_name or src_path.name
+    display_src = strip_stage_prefix(original_name or src_path.name)
     title, author = read_metadata(src_path)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     ini, sk = compute_author_sort(author)
@@ -383,7 +388,7 @@ def ingest_watcher():
                             target = staged
                     except OSError:
                         continue
-                    process_single_file(target, original_name=item.name)
+                    process_single_file(target, original_name=strip_stage_prefix(item.name))
         except Exception as exc:
             print(f"[watcher] error: {exc}", flush=True)
         time.sleep(SCAN_INTERVAL)
@@ -401,7 +406,7 @@ def kindle_home(
     request: Request,
     q: str = Query("", max_length=120),
     author: str = Query("", max_length=120),
-    tag: str = Query("", max_length=60),
+    tag: list[str] = Query(default=[]),
     tab: str = Query("shelf"),
     sort: str = Query("newest"),
     page: int = Query(1, ge=1),
@@ -410,7 +415,11 @@ def kindle_home(
     offset = (page - 1) * per_page
     q_strip = q.strip()
     author_strip = author.strip()
-    tag_strip = tag.strip()
+    selected_tags: list[str] = []
+    for raw_t in tag:
+        for t in parse_tags(raw_t):
+            if t and t not in selected_tags:
+                selected_tags.append(t)
     active_tab = "stats" if tab == "stats" else "shelf"
     sort_mode = sort if sort in ("newest", "author", "title") else "newest"
     order_sql = {
@@ -452,9 +461,16 @@ def kindle_home(
         ).fetchall()
         conn.close()
 
-    # Apply tag filter in Python for multi-tag flexibility
-    if tag_strip:
-        all_rows = [r for r in all_rows if tag_strip in parse_tags(r["tags"] or "")]
+    # Apply multi-tag INTERSECTION (AND) filter in Python
+    if selected_tags:
+        filtered_rows = []
+        for r in all_rows:
+            book_tags = set(parse_tags(r["tags"] or ""))
+            if not book_tags:
+                book_tags.add("未分类")
+            if all(st in book_tags for st in selected_tags):
+                filtered_rows.append(r)
+        all_rows = filtered_rows
         total = len(all_rows)
         rows = all_rows[offset:offset + per_page]
 
@@ -536,7 +552,8 @@ def kindle_home(
             "enable_comments": get_setting("enable_comments", "1") == "1",
             "site_name": get_setting("site_name", "我的书库"),
             "theme": get_setting("theme", "light"),
-            "selected_tag": tag_strip,
+            "selected_tags": selected_tags,
+            "selected_tag": selected_tags[0] if selected_tags else "",
             "active_tab": active_tab,
             "stats": stats,
         },
@@ -997,7 +1014,7 @@ def admin_batch_delete(ids: list[int] = Form(default=[])):
 def admin_toggle_comments(enabled: str = Form("0")):
     val = "1" if enabled in ("1", "true", "on", "yes") else "0"
     set_setting("enable_comments", val)
-    tip = "已开启一句话评语（Kindle 端将同步展示）" if val == "1" else "已关闭一句话评语"
+    tip = "已开启评语（Kindle 端将同步展示）" if val == "1" else "已关闭评语"
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 

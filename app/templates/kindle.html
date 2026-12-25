@@ -284,14 +284,21 @@
       background: var(--paper);
     }
     .pager {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 16px;
+      display: table;
+      width: 100%;
+      table-layout: fixed;
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
+    .pager-cell {
+      display: table-cell;
+      vertical-align: middle;
+    }
+    .pager-prev { text-align: left; }
+    .pager-mid { text-align: center; }
+    .pager-next { text-align: right; }
     .pager a, .pager button {
+      display: inline-block;
       padding: 5px 12px;
       border: 1px solid var(--line);
       background: var(--paper);
@@ -300,6 +307,17 @@
       font-family: var(--sans);
       font-size: 13px;
       cursor: pointer;
+    }
+    .pager .pager-disabled {
+      display: inline-block;
+      padding: 5px 12px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink-2);
+      opacity: 0.35;
+      font-family: var(--sans);
+      font-size: 13px;
+      cursor: default;
     }
     .pager .current { color: var(--ink-2); }
     @media (min-width: 900px) {
@@ -325,7 +343,7 @@
       .stat-row { font-size: 15px; padding: 8px 0; }
       .bottom { padding: 18px 36px; }
       .pager { font-size: 15px; }
-      .pager a, .pager button { padding: 7px 16px; font-size: 15px; }
+      .pager a, .pager button, .pager .pager-disabled { padding: 7px 16px; font-size: 15px; }
     }
   </style>
 </head>
@@ -341,28 +359,29 @@
       </div>
       <div class="meta-pills">
         <span class="meta-pill">{{ stats.total_books }} 本</span>
-        {% if q or selected_author or selected_tag %}
+        {% if q or selected_author or selected_tags %}
           <a class="meta-pill" href="/" style="text-decoration:none;color:var(--ink);">清除筛选 ×</a>
         {% endif %}
       </div>
     </div>
 
     <div class="tabs">
-      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">书架</a>
+      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}{% if q %}&q={{ q | urlencode }}{% endif %}">书架</a>
       <a class="tab-item {% if active_tab == 'stats' %}active{% endif %}" href="/?tab=stats">统计</a>
     </div>
 
     {% if active_tab == 'shelf' %}
     <form class="controls" method="get" action="/" id="filter-form">
       <input type="hidden" name="tab" value="shelf">
-      {% if selected_tag %}<input type="hidden" name="tag" value="{{ selected_tag }}">{% endif %}
+      {% for st in selected_tags %}<input type="hidden" name="tag" value="{{ st }}">{% endfor %}
       <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="搜索书名或作者…" enterkeyhint="search">
 
       {% if stats.tag_dist %}
       <div class="tag-row">
-        <a class="tag-pill {% if not selected_tag %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}">全部 ({{ stats.total_books }})</a>
+        <a class="tag-pill {% if not selected_tags %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">全部 ({{ stats.total_books }})</a>
         {% for t in stats.tag_dist %}
-          <a class="tag-pill {% if selected_tag == t.name %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}&tag={{ t.name | urlencode }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }})</a>
+          {% set is_sel = t.name in selected_tags %}
+          <a class="tag-pill {% if is_sel %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}{% if st != t.name %}&tag={{ st | urlencode }}{% endif %}{% endfor %}{% if not is_sel %}&tag={{ t.name | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }}){% if is_sel %} ×{% endif %}</a>
         {% endfor %}
       </div>
       {% endif %}
@@ -431,10 +450,10 @@
       {% endfor %}
     {% else %}
       <div class="empty">
-        {% if q or selected_author or selected_tag %}
+        {% if q or selected_author or selected_tags %}
           没有符合条件的书，<a href="/">查看全部</a>。
         {% else %}
-          书库为空，请在电脑端打开管理后台上传，或把书放进监控目录。
+          书库为空，请在电脑端打开管理台上传，或把书放进监控目录。
         {% endif %}
       </div>
     {% endif %}
@@ -443,17 +462,23 @@
 
   <div class="bottom" id="k-bottom" {% if active_tab == "stats" %}style="display:none;"{% endif %}>
     <div class="pager" id="k-pager">
-      {% if total_pages > 1 %}
-        {% if page > 1 %}
-          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}">上一页</a>
+      <div class="pager-cell pager-prev">
+        {% if total_pages > 1 and page > 1 %}
+          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">上一页</a>
+        {% else %}
+          <span class="pager-disabled" aria-disabled="true">上一页</span>
         {% endif %}
-        <span class="current">第 {{ page }} / {{ total_pages }} 页</span>
-        {% if page < total_pages %}
-          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag | urlencode }}{% endif %}">下一页</a>
+      </div>
+      <div class="pager-cell pager-mid">
+        <span class="current">第 {{ page if total_pages > 0 else 1 }} / {{ total_pages if total_pages > 0 else 1 }} 页</span>
+      </div>
+      <div class="pager-cell pager-next">
+        {% if total_pages > 1 and page < total_pages %}
+          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">下一页</a>
+        {% else %}
+          <span class="pager-disabled" aria-disabled="true">下一页</span>
         {% endif %}
-      {% else %}
-        <span class="current">第 1 / 1 页</span>
-      {% endif %}
+      </div>
     </div>
   </div>
 </div>
@@ -505,14 +530,17 @@
     for (var i = 0; i < items.length; i++) { items[i].className = "entry hidden"; }
     var active = pages[curPage] || [];
     for (var j = 0; j < active.length; j++) { active[j].className = "entry"; }
-    var html = "";
-    if (pages.length > 1) {
-      if (curPage > 0) html += '<button type="button" id="p-prev">上一页</button>';
-      html += '<span class="current">第 ' + (curPage + 1) + ' / ' + pages.length + ' 页</span>';
-      if (curPage < pages.length - 1) html += '<button type="button" id="p-next">下一页</button>';
-    } else {
-      html = '<span class="current">第 1 / 1 页</span>';
-    }
+    var prevHtml = (pages.length > 1 && curPage > 0)
+      ? '<button type="button" id="p-prev">上一页</button>'
+      : '<span class="pager-disabled" aria-disabled="true">上一页</span>';
+    var midHtml = '<span class="current">第 ' + (curPage + 1) + ' / ' + pages.length + ' 页</span>';
+    var nextHtml = (pages.length > 1 && curPage < pages.length - 1)
+      ? '<button type="button" id="p-next">下一页</button>'
+      : '<span class="pager-disabled" aria-disabled="true">下一页</span>';
+    var html =
+      '<div class="pager-cell pager-prev">' + prevHtml + '</div>' +
+      '<div class="pager-cell pager-mid">' + midHtml + '</div>' +
+      '<div class="pager-cell pager-next">' + nextHtml + '</div>';
     pagerEl.innerHTML = html;
     var prevBtn = document.getElementById("p-prev");
     var nextBtn = document.getElementById("p-next");

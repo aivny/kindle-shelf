@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{ site_name }} · 管理后台</title>
+<title>{{ site_name }} · 管理台</title>
 <style>
   :root {
     --paper: #f4f3ef;
@@ -281,13 +281,43 @@
     border: 1px dashed var(--border); background: transparent; color: var(--muted); cursor: pointer;
   }
   .tag-suggest button:hover { border-color: var(--ink); color: var(--ink); }
+  .save-float-btn {
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%) translateX(12px);
+    z-index: 90;
+    padding: 10px 14px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 0;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+    white-space: nowrap;
+  }
+  .save-float-btn.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(-50%) translateX(0);
+  }
+  .save-float-btn.show:hover:not(:disabled) { opacity: 0.9; }
+  .save-float-btn.show:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>
 </head>
 <body class="{% if theme == 'dark' %}dark{% endif %}">
 <div class="wrap">
   <div class="masthead">
     <div>
-      <h1>{{ site_name }} · 管理后台</h1>
+      <h1>{{ site_name }} · 管理台</h1>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       <button type="button" class="btn" id="save-all-btn" onclick="saveAllEdits()">保存本页修改</button>
@@ -325,11 +355,11 @@
             <button type="submit" class="btn {% if theme != 'dark' %}btn-light{% endif %}">深色</button>
           </form>
         </div>
-        <p class="hint">同时作用于管理后台和 Kindle 端。</p>
+        <p class="hint">同时作用于管理台和 Kindle 端。</p>
       </div>
 
       <div class="setting-item">
-        <label>一句话评语</label>
+        <label>评语</label>
         <div class="setting-row">
           {% if enable_comments %}
             <span class="badge b-ready">已开启</span>
@@ -424,7 +454,7 @@
           <tr>
             <th style="width:34px;">选</th>
             <th style="width:88px;">编号</th>
-            <th style="min-width:240px;">书名 / 作者{% if enable_comments %} / 一句话评语{% endif %}</th>
+            <th style="min-width:240px;">书名 / 作者{% if enable_comments %} / 评语{% endif %}</th>
             <th>原文件</th>
             <th>状态 / 大小</th>
             <th style="width:120px;">操作</th>
@@ -465,7 +495,7 @@
                 </div>
                 {% endif %}
                 {% if enable_comments %}
-                  <input class="edit-input" type="text" id="comment-in-{{ book.id }}" value="{{ book.comment }}" placeholder="一句话评语（显示在 Kindle 端）" maxlength="120" oninput="markDirty({{ book.id }})">
+                  <input class="edit-input" type="text" id="comment-in-{{ book.id }}" value="{{ book.comment }}" placeholder="评语（显示在 Kindle 端）" maxlength="120" oninput="markDirty({{ book.id }})">
                 {% endif %}
               </div>
             </td>
@@ -543,13 +573,11 @@
   var isSavingAll = false;
   function updateSaveBtn() {
     var count = Object.keys(dirtyIds).length;
+    var label = count > 0 ? '保存本页修改 (' + count + ')' : '保存本页修改';
     var btn = document.getElementById('save-all-btn');
-    if (!btn) return;
-    if (count > 0) {
-      btn.textContent = '保存本页修改 (' + count + ')';
-    } else {
-      btn.textContent = '保存本页修改';
-    }
+    var fbtn = document.getElementById('save-all-float');
+    if (btn) btn.textContent = label;
+    if (fbtn) fbtn.textContent = label;
   }
   function markDirty(id) {
     dirtyIds[String(id)] = true;
@@ -600,7 +628,9 @@
     }
     var btn = document.getElementById('save-all-btn');
     isSavingAll = true;
+    var fbtn = document.getElementById('save-all-float');
     if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    if (fbtn) { fbtn.disabled = true; fbtn.textContent = '保存中…'; }
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/admin/batch-edit', true);
     xhr.setRequestHeader('Content-Type', 'application/json');
@@ -889,6 +919,33 @@
     checkStatus();
     setInterval(checkStatus, 3000);
   })();
+
+  (function () {
+    var topBtn = document.getElementById('save-all-btn');
+    var floatBtn = document.getElementById('save-all-float');
+    if (!topBtn || !floatBtn) return;
+    function setVisible(visible) {
+      floatBtn.classList.toggle('show', visible);
+    }
+    if ('IntersectionObserver' in window) {
+      var obs = new IntersectionObserver(function (entries) {
+        if (!entries.length) return;
+        setVisible(!entries[0].isIntersecting);
+      }, { threshold: 0.05 });
+      obs.observe(topBtn);
+    } else {
+      function checkScroll() {
+        var r = topBtn.getBoundingClientRect();
+        setVisible(r.bottom < 0 || r.top > window.innerHeight);
+      }
+      window.addEventListener('scroll', checkScroll, { passive: true });
+      window.addEventListener('resize', checkScroll);
+      checkScroll();
+    }
+  })();
 </script>
+
+<button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()">保存本页修改</button>
+
 </body>
 </html>
