@@ -38,13 +38,14 @@ ENFORCE_GATEWAY_ADMIN = os.getenv("ENFORCE_GATEWAY_ADMIN", "false").lower() in (
 GATEWAY_LISTENER = os.getenv("GATEWAY_LISTENER", "0") == "1"
 DISABLE_WATCHER = os.getenv("DISABLE_WATCHER", "0") == "1"
 ARCHIVE_DIR = DATA_DIR / "originals"
+COVERS_DIR = DATA_DIR / "covers"
 
 # Calibre (ebook-convert) engine: supports switching TARGET_FORMAT (mobi / azw3 / epub)
 DIRECT_KINDLE_EXTS = {".mobi", ".azw", ".prc"}
 CONVERT_EXTS = {".epub", ".azw3", ".html", ".htm", ".txt", ".pdf", ".docx", ".rtf", ".fb2"}
 SUPPORTED_EXTS = DIRECT_KINDLE_EXTS | CONVERT_EXTS
 
-for p in (DATA_DIR, INGEST_DIR, LIBRARY_DIR, WORK_DIR):
+for p in (DATA_DIR, INGEST_DIR, LIBRARY_DIR, WORK_DIR, COVERS_DIR):
     p.mkdir(parents=True, exist_ok=True)
 if KEEP_ORIGINAL:
     ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
@@ -52,7 +53,7 @@ if KEEP_ORIGINAL:
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-app = FastAPI(title="我的书库")
+app = FastAPI(title="Kindle Shelf")
 
 def get_base_prefix(request: Request) -> str:
     return getattr(request.state, "base_prefix", "")
@@ -169,7 +170,8 @@ def init_db():
             )
         """)
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('enable_comments', '1')")
-        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('site_name', '我的书库')")
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('enable_covers', '1')")
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('site_name', 'Kindle Shelf')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'light')")
         conn.commit()
         conn.close()
@@ -298,6 +300,7 @@ def txt_to_html(txt_path: Path, title: str, author: str, out_html: Path) -> Path
     )
     out_html.write_text(doc, encoding="utf-8")
     return out_html
+
 
 
 def run_calibre_convert(input_path: Path, output_path: Path, title: str = "", author: str = ""):
@@ -642,7 +645,8 @@ def kindle_home(
             "total_pages": total_pages,
             "target_format": TARGET_FORMAT.upper(),
             "enable_comments": get_setting("enable_comments", "1") == "1",
-            "site_name": get_setting("site_name", "我的书库"),
+            "enable_covers": get_setting("enable_covers", "1") == "1",
+            "site_name": get_setting("site_name", "Kindle Shelf"),
             "theme": get_setting("theme", "light"),
             "lang": get_setting("lang", "zh"),
             "selected_tags": selected_tags,
@@ -652,6 +656,7 @@ def kindle_home(
             "stats": stats,
         },
     )
+
 
 
 @app.get("/download/{book_ref}")
@@ -783,7 +788,8 @@ def admin_home(
             "selected_author": author_strip,
             "sort": sort_mode,
             "enable_comments": get_setting("enable_comments", "1") == "1",
-            "site_name": get_setting("site_name", "我的书库"),
+            "enable_covers": get_setting("enable_covers", "1") == "1",
+            "site_name": get_setting("site_name", "Kindle Shelf"),
             "theme": get_setting("theme", "light"),
             "lang": get_setting("lang", "zh"),
             "base_prefix": get_base_prefix(request),
@@ -815,7 +821,7 @@ async def admin_upload(files: list[UploadFile] = File(...), defer: str = Form("0
     if should_defer:
         return {"ok": True, "saved": saved, "skipped": skipped}
 
-    tip = f"已接收 {saved} 本书，后台正在自动处理为 Kindle 可下载格式"
+    tip = _tr(f"已接收 {saved} 本书，后台正在自动处理为 Kindle 可下载格式", f"Received {saved} book(s); converting in the background")
     if skipped:
         tip += f"（已跳过 {skipped} 个不支持的文件；当前支持 EPUB/AZW3/MOBI/AZW/PRC/TXT/HTML/PDF/DOCX/RTF/FB2）"
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
@@ -866,7 +872,7 @@ def admin_edit(
     target_id = book_id
     if new_id is not None and new_id.strip() != "":
         if not new_id.strip().isdigit() or int(new_id.strip()) < 1:
-            return RedirectResponse(url=f"/admin?msg={quote('编号必须是大于等于 1 的整数')}", status_code=303)
+            return RedirectResponse(url=f"/admin?msg={quote(_tr('编号必须是大于等于 1 的整数', 'ID must be an integer >= 1'))}", status_code=303)
         target_id = int(new_id.strip())
 
     with db_lock:
@@ -874,7 +880,7 @@ def admin_edit(
         row = conn.execute("SELECT file_name FROM books WHERE id = ?", (book_id,)).fetchone()
         if not row:
             conn.close()
-            return RedirectResponse(url=f"/admin?msg={quote('未找到该书籍')}", status_code=303)
+            return RedirectResponse(url=f"/admin?msg={quote(_tr('未找到该书籍', 'Book not found'))}", status_code=303)
 
         new_file_name = row["file_name"] or ""
         if target_id != book_id:
@@ -883,7 +889,7 @@ def admin_edit(
                 conn.close()
                 ct = conflict["title"]
                 return RedirectResponse(
-                    url=f"/admin?msg={quote(f'编号 {target_id} 已被《{ct}》占用，请换一个编号')}",
+                    url=f"/admin?msg={quote(_tr(f'编号 {target_id} 已被《{ct}》占用，请换一个编号', f'ID {target_id} is already used by [{ct}]'))}",
                     status_code=303,
                 )
             if new_file_name:
@@ -922,7 +928,7 @@ def admin_edit(
             sync_books_sequence(conn)
         conn.commit()
         conn.close()
-    msg = f"已保存修改（编号已改为 {target_id}）" if target_id != book_id else "已保存修改"
+    msg = _tr(f"已保存修改（编号已改为 {target_id}）", f"Saved (ID changed to {target_id})") if target_id != book_id else _tr("已保存修改", "Changes saved")
     return RedirectResponse(url=f"/admin?msg={quote(msg)}", status_code=303)
 
 
@@ -1055,7 +1061,7 @@ async def admin_batch_edit(request: Request):
         conn.commit()
         conn.close()
 
-    return {"ok": True, "saved": len(normalized), "msg": f"已保存 {len(normalized)} 本书的修改"}
+    return {"ok": True, "saved": len(normalized), "msg": _tr(f"已保存 {len(normalized)} 本书的修改", f"Saved changes for {len(normalized)} book(s)")}
 
 
 @app.post("/admin/delete/{book_id}")
@@ -1074,13 +1080,14 @@ def admin_delete(book_id: int):
                 fp.unlink()
             except OSError:
                 pass
-    return RedirectResponse(url=f"/admin?msg={quote('已删除')}", status_code=303)
+    _cleanup_cover(book_id)
+    return RedirectResponse(url=f"/admin?msg={quote(_tr('已删除', 'Deleted'))}", status_code=303)
 
 
 @app.post("/admin/batch-delete")
 def admin_batch_delete(ids: list[int] = Form(default=[])):
     if not ids:
-        return RedirectResponse(url=f"/admin?msg={quote('未勾选任何书籍')}", status_code=303)
+        return RedirectResponse(url=f"/admin?msg={quote(_tr('未勾选任何书籍', 'No books selected'))}", status_code=303)
     placeholders = ",".join("?" for _ in ids)
     with db_lock:
         conn = get_conn()
@@ -1103,31 +1110,162 @@ def admin_batch_delete(ids: list[int] = Form(default=[])):
                     fp.unlink()
                 except OSError:
                     pass
-    return RedirectResponse(url=f"/admin?msg={quote(f'已批量删除 {len(rows)} 本书籍')}", status_code=303)
+        _cleanup_cover(row["id"])
+    return RedirectResponse(url=f"/admin?msg={quote(_tr(f'已批量删除 {len(rows)} 本书籍', f'Deleted {len(rows)} book(s)'))}", status_code=303)
+
+
+
+COVER_W, COVER_H = 240, 360  # Uniform 2:3 aspect ratio
+
+
+def _cleanup_cover(book_id: int) -> None:
+    for ext in (".jpg", ".nocover"):
+        fp = COVERS_DIR / f"{book_id}{ext}"
+        if fp.exists():
+            try:
+                fp.unlink()
+            except OSError:
+                pass
+
+
+def _normalize_cover_2x3(raw_path: Path, dst_path: Path) -> bool:
+    """Normalize any cover image to exact 2:3 (240x360) RGB JPEG:
+    larger images are center-cropped, smaller images are scaled up cleanly."""
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(raw_path) as im:
+            im = im.convert("RGB")
+            fitted = ImageOps.fit(
+                im,
+                (COVER_W, COVER_H),
+                method=Image.Resampling.LANCZOS,
+                centering=(0.5, 0.5),
+            )
+            fitted.save(dst_path, format="JPEG", quality=85, optimize=True)
+        return True
+    except Exception:
+        try:
+            dst_path.write_bytes(raw_path.read_bytes())
+            return True
+        except OSError:
+            return False
+
+
+def _extract_epub_cover(epub_path: Path, raw_out: Path) -> bool:
+    """Fallback cover extraction directly from EPUB zip archive."""
+    import zipfile as _zf
+    try:
+        with _zf.ZipFile(epub_path, "r") as z:
+            names = z.namelist()
+            candidates = [
+                n for n in names
+                if n.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+                and "cover" in n.lower()
+            ]
+            if candidates:
+                candidates.sort(key=lambda x: len(x))
+                raw_out.write_bytes(z.read(candidates[0]))
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def get_or_extract_cover(book_id: int) -> Optional[Path]:
+    dst = COVERS_DIR / f"{book_id}.jpg"
+    marker = COVERS_DIR / f"{book_id}.nocover"
+    if dst.exists() and dst.stat().st_size > 0:
+        return dst
+    if marker.exists():
+        return None
+
+    with db_lock:
+        conn = get_conn()
+        row = conn.execute("SELECT file_name FROM books WHERE id = ?", (book_id,)).fetchone()
+        conn.close()
+    if not row or not row["file_name"]:
+        return None
+
+    book_path = LIBRARY_DIR / row["file_name"]
+    if not book_path.exists():
+        return None
+
+    raw_tmp = WORK_DIR / f"cover_raw_{book_id}.img"
+    extracted = False
+    try:
+        res = subprocess.run(
+            ["ebook-meta", str(book_path), "--get-cover", str(raw_tmp)],
+            capture_output=True,
+            timeout=15,
+        )
+        if res.returncode == 0 and raw_tmp.exists() and raw_tmp.stat().st_size > 0:
+            extracted = True
+    except Exception:
+        pass
+
+    if not extracted and book_path.suffix.lower() == ".epub":
+        extracted = _extract_epub_cover(book_path, raw_tmp)
+
+    ok = False
+    if extracted and raw_tmp.exists():
+        ok = _normalize_cover_2x3(raw_tmp, dst)
+        try:
+            raw_tmp.unlink()
+        except OSError:
+            pass
+
+    if ok and dst.exists():
+        return dst
+    try:
+        marker.write_text("0", encoding="utf-8")
+    except OSError:
+        pass
+    return None
+
+
+@app.get("/cover/{book_id}")
+def serve_cover(book_id: int):
+    cover_path = get_or_extract_cover(book_id)
+    if not cover_path:
+        raise HTTPException(status_code=404, detail="No cover")
+    return FileResponse(
+        cover_path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.post("/admin/settings/covers")
+def admin_toggle_covers(enabled: str = Form("0")):
+    val = "1" if enabled in ("1", "true", "on", "yes") else "0"
+    set_setting("enable_covers", val)
+    tip = _tr("已开启封面显示", "Covers enabled") if val == "1" else _tr("已关闭封面显示", "Covers hidden")
+    return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
 @app.post("/admin/settings/comments")
 def admin_toggle_comments(enabled: str = Form("0")):
     val = "1" if enabled in ("1", "true", "on", "yes") else "0"
     set_setting("enable_comments", val)
-    tip = "已开启评语（Kindle 端将同步展示）" if val == "1" else "已关闭评语"
+    tip = _tr("已开启评语（Kindle 端将同步展示）", "Comments enabled on Kindle") if val == "1" else _tr("已关闭评语", "Comments hidden")
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
 
 
+
 @app.post("/admin/settings/site")
-def admin_update_site_name(site_name: str = Form("我的书库")):
-    clean = site_name.strip()[:30] or "我的书库"
+def admin_update_site_name(site_name: str = Form("Kindle Shelf")):
+    clean = site_name.strip()[:30] or "Kindle Shelf"
     set_setting("site_name", clean)
-    return RedirectResponse(url=f"/admin?msg={quote(f'网站名称已改为「{clean}」')}", status_code=303)
+    return RedirectResponse(url=f"/admin?msg={quote(_tr(f'网站名称已改为「{clean}」', f'Site title updated to {clean}'))}", status_code=303)
 
 
 @app.post("/admin/settings/theme")
 def admin_update_theme(theme: str = Form("light")):
     val = "dark" if theme == "dark" else "light"
     set_setting("theme", val)
-    tip = "已切换为深色模式" if val == "dark" else "已切换为浅色模式"
+    tip = _tr("已切换为深色模式", "Switched to dark mode") if val == "dark" else _tr("已切换为浅色模式", "Switched to light mode")
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
@@ -1147,6 +1285,16 @@ def toggle_theme_public(next: str = Query("/")):
     cur = get_setting("theme", "light")
     nxt = "light" if cur == "dark" else "dark"
     set_setting("theme", nxt)
+    safe_next = next if next.startswith("/") else "/"
+    return RedirectResponse(url=safe_next, status_code=303)
+
+
+
+@app.get("/lang/toggle")
+def toggle_lang_public(next: str = Query("/")):
+    cur = get_setting("lang", "zh")
+    nxt = "en" if cur != "en" else "zh"
+    set_setting("lang", nxt)
     safe_next = next if next.startswith("/") else "/"
     return RedirectResponse(url=safe_next, status_code=303)
 

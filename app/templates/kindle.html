@@ -46,57 +46,81 @@
 
     .shell {
       width: 100%;
-      max-width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
       min-height: 100vh;
       background: var(--paper);
       display: flex;
       flex-direction: column;
     }
+    @media (min-width: 781px) {
+      .shell {
+        border-left: 1px solid var(--line);
+        border-right: 1px solid var(--line);
+      }
+    }
 
-    .top-bar { padding: 22px 20px 14px; }
+    .top-bar { padding: 24px 22px 15px; }
     .header-row {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 12px;
     }
     .site-title {
       font-family: var(--serif);
       font-size: 26px;
       font-weight: 700;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       color: var(--ink);
       line-height: 1.25;
     }
-    .theme-icon-btn {
+    .theme-icon-btn, .lang-icon-btn, .filter-toggle-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       width: 34px;
       height: 34px;
+      padding: 0;
       border: 1px solid var(--line);
       background: var(--pill-bg);
       color: var(--ink);
       text-decoration: none;
       flex-shrink: 0;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
     }
-    .theme-icon-btn:hover, .theme-icon-btn:active {
-      border-color: var(--ink);
+    .filter-toggle-btn.active {
+      background: var(--active-bg);
+      color: var(--active-ink);
+      border-color: var(--active-bg);
     }
+    .theme-icon-btn:focus, .lang-icon-btn:focus, .filter-toggle-btn:focus { outline: none; }
+    @media (hover: hover) { .theme-icon-btn:hover, .lang-icon-btn:hover, .filter-toggle-btn:hover { border-color: var(--ink); } }
+    .theme-icon-btn:active, .lang-icon-btn:active, .filter-toggle-btn:active { border-color: var(--ink); }
     .meta-pills {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
+      align-items: center;
+      gap: 0;
+      margin-top: 9px;
     }
     .meta-pill {
       display: inline-block;
-      padding: 2px 10px;
-      border: 1px solid var(--line);
-      background: var(--pill-bg);
-      color: var(--ink-2);
-      font-size: 12px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 12.5px;
       font-variant-numeric: tabular-nums;
+    }
+    .meta-pill + .meta-pill::before {
+      content: "·";
+      margin: 0 8px;
+      color: var(--ink-3);
     }
 
     .tabs {
@@ -122,21 +146,23 @@
     }
 
     .controls {
-      padding: 16px 20px 14px;
+      padding: 14px 22px 15px;
       border-bottom: 1px solid var(--line);
     }
+    .controls.collapsed { display: none; }
     .search-input {
       width: 100%;
-      padding: 10px 14px;
+      padding: 9px 13px;
       font-family: var(--sans);
       font-size: 14px;
       color: var(--ink);
       background: var(--paper);
-      border: 1px solid var(--ink);
+      border: 1px solid var(--line);
       outline: none;
       border-radius: 0;
       -webkit-appearance: none;
     }
+    .search-input:focus { border-color: var(--ink); }
     .search-input::placeholder { color: var(--ink-3); }
 
     .tag-row {
@@ -186,52 +212,99 @@
     }
     a.entry {
       display: block;
-      padding: 17px 20px;
+      padding: 19px 22px;
       border-bottom: 1px solid var(--line);
       text-decoration: none;
       color: inherit;
       cursor: pointer;
     }
-    a.entry:hover, a.entry:active {
-      background: var(--hover-bg);
-    }
+    @media (hover: hover) { a.entry:hover { background: var(--hover-bg); } }
+    a.entry:active { background: var(--hover-bg); }
     .entry.hidden { display: none; }
 
     .book-title {
       font-family: var(--serif);
-      font-size: 17px;
-      font-weight: 600;
-      line-height: 1.4;
+      font-size: 17.5px;
+      font-weight: 700;
+      line-height: 1.38;
+      letter-spacing: 0.01em;
       color: var(--ink);
       word-break: break-word;
     }
     .book-author {
-      margin-top: 4px;
+      margin-top: 3px;
       font-family: var(--sans);
-      font-size: 13px;
-      color: var(--ink-2);
+      font-size: 12.5px;
+      color: var(--ink-3);
     }
     .book-comment {
-      margin-top: 7px;
+      margin-top: 9px;
       font-family: var(--sans);
       font-size: 13px;
-      font-style: italic;
-      line-height: 1.55;
+      font-style: normal;
+      line-height: 1.6;
       color: var(--ink-2);
+      border-left: 2px solid var(--line);
+      padding-left: 10px;
     }
     .book-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 9px;
+      gap: 10px;
+      margin-top: 10px;
     }
     .book-tag {
       display: inline-block;
-      padding: 2px 7px;
-      border: 1px solid var(--line);
-      background: var(--pill-bg);
+      padding: 0;
+      border: none;
+      background: transparent;
       color: var(--ink-3);
       font-size: 11.5px;
+      letter-spacing: 0.01em;
+    }
+
+    /* Uniform 2:3 grayscale covers on right side (no gradient, crisp border, identical size) */
+    a.entry.has-cover {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .entry-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .book-cover-box {
+      width: 56px;
+      height: 84px;
+      flex-shrink: 0;
+      border: 1px solid var(--line);
+      background: var(--pill-bg);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-3);
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .book-cover-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      filter: grayscale(100%) contrast(1.05);
+    }
+    .book-cover-fallback { display: none; }
+    .book-cover-box.no-img .book-cover-img { display: none; }
+    .book-cover-box.no-img .book-cover-fallback { display: block; }
+
+    .book-tag::before {
+      content: "#";
+      margin-right: 1px;
+      opacity: 0.7;
     }
 
     .empty {
@@ -277,6 +350,29 @@
       font-variant-numeric: tabular-nums;
       flex-shrink: 0;
     }
+    .stat-row.stat-row-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 8px 0;
+    }
+    .stat-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      width: 100%;
+      gap: 12px;
+    }
+    .stat-bar-wrap {
+      width: 100%;
+      height: 2px;
+      background: var(--line);
+      margin-top: 5px;
+    }
+    .stat-bar-fill {
+      height: 100%;
+      background: var(--ink);
+    }
 
     .bottom {
       padding: 14px 20px;
@@ -320,23 +416,54 @@
       cursor: default;
     }
     .pager .current { color: var(--ink-2); }
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Compact layout for 6-inch Kindle & smaller viewports (leaves Scribe >=900px untouched) */
+    @media (max-width: 899px) {
+      .top-bar { padding: 8px 12px 6px; }
+      .header-row { align-items: center; gap: 8px; }
+      .site-title { font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .theme-icon-btn, .lang-icon-btn, .filter-toggle-btn { width: 28px; height: 28px; font-size: 11px; }
+      .theme-icon-btn svg, .filter-toggle-btn svg { width: 14px; height: 14px; }
+      .meta-pills { margin-top: 5px; }
+      .meta-pill { font-size: 11.5px; }
+      .tab-item { padding: 6px 0; font-size: 13px; }
+      .controls { padding: 8px 12px; }
+      .controls.collapsed { display: none; }
+      .search-input { padding: 6px 10px; font-size: 13px; }
+      .tag-row { gap: 5px; margin-top: 6px; }
+      .tag-pill { padding: 2px 7px; font-size: 11.5px; line-height: 1.3; }
+      .select-row { gap: 6px; margin-top: 6px; }
+      .select-box { padding: 4px 8px; font-size: 12px; }
+      a.entry { padding: 12px 14px; }
+      .book-cover-box { width: 50px; height: 75px; }
+      .book-title { font-size: 16px; line-height: 1.32; }
+      .book-author { margin-top: 2px; font-size: 12px; line-height: 1.3; }
+      .book-comment { margin-top: 6px; font-size: 12.5px; line-height: 1.45; padding-left: 8px; }
+      .book-tags { gap: 8px; margin-top: 6px; }
+      .book-tag { font-size: 11px; line-height: 1.25; }
+      .bottom { padding: 6px 12px; }
+      .pager { font-size: 12px; }
+      .pager a, .pager button, .pager .pager-disabled { padding: 4px 10px; font-size: 12px; }
+    }
     @media (min-width: 900px) {
       body { font-size: 16px; }
       .top-bar { padding: 28px 36px 18px; }
       .site-title { font-size: 32px; }
-      .theme-icon-btn { width: 42px; height: 42px; }
-      .theme-icon-btn svg { width: 20px; height: 20px; }
-      .meta-pill { font-size: 14px; padding: 3px 12px; }
+      .theme-icon-btn, .lang-icon-btn, .filter-toggle-btn { width: 42px; height: 42px; font-size: 14px; }
+      .theme-icon-btn svg, .filter-toggle-btn svg { width: 18px; height: 18px; }
+      .meta-pill { font-size: 13.5px; }
       .tab-item { padding: 15px 0; font-size: 16px; }
       .controls { padding: 20px 36px 18px; }
       .search-input { padding: 13px 16px; font-size: 16px; }
       .tag-pill { padding: 6px 14px; font-size: 14px; }
       .select-box { padding: 10px 14px; font-size: 15px; }
       a.entry { padding: 22px 36px; }
+      .book-cover-box { width: 68px; height: 102px; }
       .book-title { font-size: 22px; }
       .book-author { font-size: 15px; margin-top: 6px; }
       .book-comment { font-size: 15px; margin-top: 9px; }
-      .book-tag { font-size: 13px; padding: 3px 9px; }
+      .book-tag { font-size: 12.5px; }
       .stats-wrap { padding: 24px 36px; gap: 18px; }
       .stat-card { padding: 18px 22px; }
       .stat-card h3 { font-size: 19px; }
@@ -353,15 +480,21 @@
     <div class="top-bar">
       <div class="header-row">
         <div class="site-title">{{ site_name }}</div>
-        <a class="theme-icon-btn" href="/theme/toggle?next=/" aria-label="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" title="{% if lang == 'en' %}{% if theme == 'dark' %}Light mode{% else %}Dark mode{% endif %}{% else %}{% if theme == 'dark' %}浅色模式{% else %}深色模式{% endif %}{% endif %}">
+        <div class="header-actions">
+          {% if active_tab == 'shelf' %}
+          <button type="button" class="filter-toggle-btn {% if q or selected_author or selected_tags %}active{% endif %}" id="filter-toggle-btn" aria-label="{{ 'Filter' if lang == 'en' else '筛选' }}" title="{{ 'Filter' if lang == 'en' else '筛选' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></button>
+          {% endif %}
+          <a class="lang-icon-btn" href="/lang/toggle?next=/" aria-label="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}" title="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}">{{ '中' if lang == 'en' else 'EN' }}</a>
+          <a class="theme-icon-btn" href="/theme/toggle?next=/" aria-label="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" title="{% if lang == 'en' %}{% if theme == 'dark' %}Light mode{% else %}Dark mode{% endif %}{% else %}{% if theme == 'dark' %}浅色模式{% else %}深色模式{% endif %}{% endif %}">
           {% if theme == "dark" %}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>{% else %}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>{% endif %}
         </a>
+        </div>
       </div>
       <div class="meta-pills">
         <span class="meta-pill">{{ stats.total_books }} {{ 'books' if lang == 'en' else '本' }}</span>
         {% if q or selected_author or selected_tags %}
           <span class="meta-pill" style="color:var(--ink);font-weight:600;">{% if lang == 'en' %}{{ total }} found{% else %}筛选出 {{ total }} 本{% endif %}</span>
-          <a class="meta-pill" href="/" style="text-decoration:none;color:var(--ink);">{{ 'Clear ×' if lang == 'en' else '清除筛选 ×' }}</a>
+          <a class="meta-pill" href="/" style="text-decoration:underline;text-underline-offset:2px;color:var(--ink);font-weight:600;">{{ 'Clear ×' if lang == 'en' else '清除筛选 ×' }}</a>
         {% endif %}
       </div>
     </div>
@@ -372,7 +505,7 @@
     </div>
 
     {% if active_tab == 'shelf' %}
-    <form class="controls" method="get" action="/" id="filter-form">
+    <form class="controls{% if not (q or selected_author or selected_tags) %} collapsed{% endif %}" method="get" action="/" id="filter-form">
       <input type="hidden" name="tab" value="shelf">
       {% for st in selected_tags %}<input type="hidden" name="tag" value="{{ st }}">{% endfor %}
       <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="{{ 'Search title or author…' if lang == 'en' else '搜索书名或作者…' }}" enterkeyhint="search">
@@ -414,7 +547,7 @@
     <div class="stat-card">
       <h3>{{ 'Tags' if lang == 'en' else '标签分布' }}</h3>
       {% for t in stats.tag_dist %}
-        <div class="stat-row"><span class="s-label">{{ t.name }}</span><span class="s-val">{{ t.count }} ({{ t.pct }}%)</span></div>
+        <div class="stat-row stat-row-bar"><div class="stat-row-top"><span class="s-label">{{ t.name }}</span><span class="s-val">{{ t.count }} ({{ t.pct }}%)</span></div><div class="stat-bar-wrap"><div class="stat-bar-fill" style="width:{{ t.pct }}%"></div></div></div>
       {% else %}
         <div class="stat-row"><span class="s-label">{{ 'No data' if lang == 'en' else '暂无数据' }}</span><span class="s-val">—</span></div>
       {% endfor %}
@@ -432,20 +565,28 @@
   <div class="list-area" id="k-list">
     {% if all_books %}
       {% for book in all_books %}
-        <a class="entry" href="/download/{{ book.id }}.{{ book.ext | lower }}" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
-          <div class="book-title">{{ book.title }}</div>
-          <div class="book-author">{{ book.author }}</div>
-          {% if enable_comments and book.comment %}
-            <div class="book-comment">“{{ book.comment }}”</div>
-          {% endif %}
-          {% if book.tags %}
-            <div class="book-tags">
-              {% for bt in book.tags.replace(',', '，').split('，') %}
-                {% if bt.strip() %}
-                  <span class="book-tag">{{ bt.strip() }}</span>
-                {% endif %}
-              {% endfor %}
-            </div>
+        <a class="entry{% if enable_covers %} has-cover{% endif %}" href="/download/{{ book.id }}.{{ book.ext | lower }}" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
+          <div class="entry-body">
+            <div class="book-title">{{ book.title }}</div>
+            <div class="book-author">{{ book.author }}</div>
+            {% if enable_comments and book.comment %}
+              <div class="book-comment">“{{ book.comment }}”</div>
+            {% endif %}
+            {% if book.tags %}
+              <div class="book-tags">
+                {% for bt in book.tags.replace(',', '，').split('，') %}
+                  {% if bt.strip() %}
+                    <span class="book-tag">{{ bt.strip() }}</span>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+          {% if enable_covers %}
+          <div class="book-cover-box">
+            <img class="book-cover-img" src="/cover/{{ book.id }}" alt="{{ book.title }}" loading="lazy" onerror="this.parentNode.className='book-cover-box no-img';">
+            <span class="book-cover-fallback">{{ book.title[:1] }}</span>
+          </div>
           {% endif %}
         </a>
       {% endfor %}
@@ -532,13 +673,15 @@
     for (var i = 0; i < items.length; i++) { items[i].className = "entry hidden"; }
     var active = pages[curPage] || [];
     for (var j = 0; j < active.length; j++) { active[j].className = "entry"; }
+    var prevTxt = (LANG === 'en') ? 'Prev' : '上一页';
+    var nextTxt = (LANG === 'en') ? 'Next' : '下一页';
     var prevHtml = (pages.length > 1 && curPage > 0)
-      ? '<button type="button" id="p-prev">上一页</button>'
-      : '<span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else '上一页' }}</span>';
-    var midHtml = '<span class="current">第 ' + (curPage + 1) + ' / ' + pages.length + ' 页</span>';
+      ? '<button type="button" id="p-prev">' + prevTxt + '</button>'
+      : '<span class="pager-disabled" aria-disabled="true">' + prevTxt + '</span>';
+    var midHtml = '<span class="current">' + ((LANG === 'en') ? ('Page ' + (curPage + 1) + ' / ' + pages.length) : ('第 ' + (curPage + 1) + ' / ' + pages.length + ' 页')) + '</span>';
     var nextHtml = (pages.length > 1 && curPage < pages.length - 1)
-      ? '<button type="button" id="p-next">下一页</button>'
-      : '<span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else '下一页' }}</span>';
+      ? '<button type="button" id="p-next">' + nextTxt + '</button>'
+      : '<span class="pager-disabled" aria-disabled="true">' + nextTxt + '</span>';
     var html =
       '<div class="pager-cell pager-prev">' + prevHtml + '</div>' +
       '<div class="pager-cell pager-mid">' + midHtml + '</div>' +
@@ -548,6 +691,19 @@
     var nextBtn = document.getElementById("p-next");
     if (prevBtn) prevBtn.onclick = function () { curPage--; renderPage(); };
     if (nextBtn) nextBtn.onclick = function () { curPage++; renderPage(); };
+  }
+
+  var filterBtn = document.getElementById("filter-toggle-btn");
+  var filterForm = document.getElementById("filter-form");
+  if (filterBtn && filterForm) {
+    filterBtn.onclick = function () {
+      if (filterForm.className.indexOf("collapsed") !== -1) {
+        filterForm.className = "controls";
+      } else {
+        filterForm.className = "controls collapsed";
+      }
+      computePages();
+    };
   }
 
   computePages();

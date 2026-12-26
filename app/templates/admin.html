@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{ site_name }} · 管理台</title>
+<title>{{ site_name }} · {{ 'Admin' if lang == 'en' else '管理台' }}</title>
 <style>
   :root {
     --paper: #f4f3ef;
@@ -195,6 +195,32 @@
   .upload-q-state { flex-shrink: 0; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .upload-q-bar { width: 100%; height: 4px; background: var(--rule); margin-top: 5px; overflow: hidden; }
   .upload-q-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+
+  .file-picker-native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .file-picker-label {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .file-picker-name {
+    font-size: 12.5px;
+    color: var(--muted);
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   input[type="file"] {
     flex: 1; min-width: 220px; padding: 8px 10px;
     border: 1px dashed var(--border); background: var(--soft);
@@ -341,7 +367,7 @@
       <div class="setting-item">
         <label>{{ 'Site Title' if lang == 'en' else '自定义网站名称' }}</label>
         <form method="post" action="{{ base_prefix }}/admin/settings/site" class="setting-row">
-          <input class="text-input" type="text" name="site_name" maxlength="30" value="{{ site_name }}" placeholder="如：我的书架">
+          <input class="text-input" type="text" name="site_name" maxlength="30" value="{{ site_name }}" placeholder="{{ 'e.g. My Library' if lang == 'en' else '如：我的书架' }}">
           <button type="submit" class="btn">{{ 'Save' if lang == 'en' else '保存' }}</button>
         </form>
         <p class="hint">{{ 'Synced across Admin, Kindle UI, and browser tab title.' if lang == 'en' else '同步显示在后台标题、Kindle 端标题和浏览器标签。' }}</p>
@@ -365,17 +391,30 @@
       <div class="setting-item">
         <label>{{ 'Comments' if lang == 'en' else '评语' }}</label>
         <div class="setting-row">
-          {% if enable_comments %}
-            <span class="badge b-ready">{{ 'On' if lang == 'en' else '已开启' }}</span>
-          {% else %}
-            <span class="badge b-err">{{ 'Off' if lang == 'en' else '已关闭' }}</span>
-          {% endif %}
           <form method="post" action="{{ base_prefix }}/admin/settings/comments">
-            <input type="hidden" name="enabled" value="{% if enable_comments %}0{% else %}1{% endif %}">
-            <button type="submit" class="btn btn-light">{% if lang == 'en' %}{% if enable_comments %}Disable{% else %}Enable{% endif %}{% else %}{% if enable_comments %}关闭{% else %}开启{% endif %}{% endif %}</button>
+            <input type="hidden" name="enabled" value="1">
+            <button type="submit" class="btn {% if not enable_comments %}btn-light{% endif %}">{{ 'On' if lang == 'en' else '开启' }}</button>
+          </form>
+          <form method="post" action="{{ base_prefix }}/admin/settings/comments">
+            <input type="hidden" name="enabled" value="0">
+            <button type="submit" class="btn {% if enable_comments %}btn-light{% endif %}">{{ 'Off' if lang == 'en' else '关闭' }}</button>
           </form>
         </div>
         <p class="hint">{{ 'Hide comments on Kindle to show more books per page.' if lang == 'en' else '关闭后 Kindle 端不显示评语，每页可显示更多书。' }}</p>
+      </div>
+      <div class="setting-item">
+        <label>{{ 'Covers' if lang == 'en' else '封面' }}</label>
+        <div class="setting-row">
+          <form method="post" action="{{ base_prefix }}/admin/settings/covers">
+            <input type="hidden" name="enabled" value="1">
+            <button type="submit" class="btn {% if not enable_covers %}btn-light{% endif %}">{{ 'On' if lang == 'en' else '开启' }}</button>
+          </form>
+          <form method="post" action="{{ base_prefix }}/admin/settings/covers">
+            <input type="hidden" name="enabled" value="0">
+            <button type="submit" class="btn {% if enable_covers %}btn-light{% endif %}">{{ 'Off' if lang == 'en' else '关闭' }}</button>
+          </form>
+        </div>
+        <p class="hint">{{ 'Show uniform 2:3 grayscale covers on the right side.' if lang == 'en' else '开启后在 Kindle 端每本书右侧显示统一 2:3 灰阶封面（无渐变）。' }}</p>
       </div>
     </div>
   </div>
@@ -394,17 +433,19 @@
 
   <div class="card">
     <h2>{{ 'Upload Books' if lang == 'en' else '上传图书' }}</h2>
-    <p class="hint">也支持把电子书直接放进监控目录（容器内 <code>{{ ingest_dir }}</code>），后台会自动转成 <b>{{ target_format }}</b> 并入库。支持：<code>.epub</code>、<code>.azw3</code>、<code>.mobi</code>、<code>.azw</code>、<code>.prc</code>、<code>.txt</code>、<code>.html</code>、<code>.htm</code>、<code>.pdf</code>、<code>.docx</code>、<code>.rtf</code>、<code>.fb2</code>。</p>
+    <p class="hint">{% if lang == 'en' %}You can also drop e-books into the watch folder (<code>{{ ingest_dir }}</code>); they will be converted to <b>{{ target_format }}</b> automatically. Supported: <code>.epub</code>, <code>.azw3</code>, <code>.mobi</code>, <code>.azw</code>, <code>.prc</code>, <code>.txt</code>, <code>.html</code>, <code>.htm</code>, <code>.pdf</code>, <code>.docx</code>, <code>.rtf</code>, <code>.fb2</code>.{% else %}也支持把电子书直接放进监控目录（容器内 <code>{{ ingest_dir }}</code>），后台会自动转成 <b>{{ target_format }}</b> 并入库。支持：<code>.epub</code>、<code>.azw3</code>、<code>.mobi</code>、<code>.azw</code>、<code>.prc</code>、<code>.txt</code>、<code>.html</code>、<code>.htm</code>、<code>.pdf</code>、<code>.docx</code>、<code>.rtf</code>、<code>.fb2</code>。{% endif %}</p>
     <form id="upload-form" method="post" action="{{ base_prefix }}/admin/upload" enctype="multipart/form-data">
       <div class="upload-row">
-        <input id="upload-files" type="file" name="files" multiple required accept=".epub,.azw3,.mobi,.azw,.prc,.txt,.html,.htm,.pdf,.docx,.rtf,.fb2">
+        <input id="upload-files" class="file-picker-native" type="file" name="files" multiple required accept=".epub,.azw3,.mobi,.azw,.prc,.txt,.html,.htm,.pdf,.docx,.rtf,.fb2">
+      <label for="upload-files" class="btn btn-light file-picker-label">{{ 'Choose Files' if lang == 'en' else '选择文件' }}</label>
+      <span id="upload-file-name" class="file-picker-name">{{ 'No file chosen' if lang == 'en' else '未选择任何文件' }}</span>
         <button id="upload-submit" class="btn" type="submit">{{ 'Upload & Convert' if lang == 'en' else '上传并转换' }}</button>
       </div>
       <div id="upload-queue" class="upload-queue"></div>
       <div id="upload-progress" class="upload-progress">
         <div class="upload-bar-track"><div id="upload-bar-fill" class="upload-bar-fill"></div></div>
         <div class="upload-bar-meta">
-          <span id="upload-status-text">准备上传…</span>
+          <span id="upload-status-text">{{ 'Ready to upload…' if lang == 'en' else '准备上传…' }}</span>
           <span id="upload-pct-text">0%</span>
         </div>
       </div>
@@ -447,7 +488,7 @@
     </div>
 
     <div class="batch-bar">
-      <label><input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)"> 全选本页（已选 <strong id="selected-count">0</strong> 本）</label>
+      <label><input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)"> {% if lang == 'en' %}Select page (<strong id="selected-count">0</strong> selected){% else %}全选本页（已选 <strong id="selected-count">0</strong> 本）{% endif %}</label>
       <button type="button" class="btn btn-danger" id="batch-del-btn" disabled onclick="openBatchDeleteModal()">{{ 'Delete Selected' if lang == 'en' else '批量删除' }}</button>
     </div>
     <form id="batch-del-form" method="post" action="{{ base_prefix }}/admin/batch-delete" style="display:none;"></form>
@@ -474,7 +515,7 @@
                 <input type="number" id="id-in-{{ book.id }}" min="1" value="{{ book.id }}"
                        oninput="markDirty({{ book.id }})"
                        style="width:58px;padding:3px 5px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;"
-                       title="修改后点右上角「保存本页修改」统一保存">
+                       title="{{ 'Click Save Changes after editing' if lang == 'en' else '修改后点右上角「保存本页修改」统一保存' }}">
               </div>
             </td>
             <td>
@@ -522,7 +563,7 @@
               {% if book.status == 'ready' %}
                 <a class="btn btn-light" style="padding:4px 10px;font-size:13px;margin-bottom:6px;" href="/download/{{ book.id }}.{{ target_format | lower }}">{{ 'Download' if lang == 'en' else '下载' }}</a>
               {% endif %}
-              <form method="post" action="{{ base_prefix }}/admin/delete/{{ book.id }}" onsubmit="return confirm('确认删除这本书吗？');">
+              <form method="post" action="{{ base_prefix }}/admin/delete/{{ book.id }}" onsubmit="return confirm('{{ 'Delete this book?' if lang == 'en' else '确认删除这本书吗？' }}');">
                 <button class="btn btn-danger" type="submit">{{ 'Delete' if lang == 'en' else '删除' }}</button>
               </form>
             </td>
@@ -563,7 +604,7 @@
 <div class="modal-mask" id="del-modal">
   <div class="modal-box">
     <h3>{{ 'Confirm Batch Delete' if lang == 'en' else '确认批量删除' }}</h3>
-    <p id="del-modal-text">即将永久删除以下图书（含对应文件），操作无法撤销：</p>
+    <p id="del-modal-text">{{ 'The following books and files will be permanently deleted:' if lang == 'en' else '即将永久删除以下图书（含对应文件），操作无法撤销：' }}</p>
     <div class="modal-list" id="del-modal-list"></div>
     <div class="modal-actions">
       <button type="button" class="btn btn-light" onclick="closeBatchDeleteModal()">{{ 'Cancel' if lang == 'en' else '取消' }}</button>
@@ -610,7 +651,7 @@
   function saveAllEdits() {
     var ids = Object.keys(dirtyIds);
     if (!ids.length) {
-      showBatchMsg('当前没有需要保存的修改', false);
+      showBatchMsg(LANG === 'en' ? 'No changes to save' : '当前没有需要保存的修改', false);
       return;
     }
     var items = [];
@@ -633,7 +674,7 @@
       items.push(item);
     }
     if (!items.length) {
-      showBatchMsg('当前没有需要保存的修改', false);
+      showBatchMsg(LANG === 'en' ? 'No changes to save' : '当前没有需要保存的修改', false);
       return;
     }
     isSavingAll = true;
@@ -649,13 +690,13 @@
         if (xhr.status >= 200 && xhr.status < 300 && res.ok) {
           dirtyIds = {};
           var params = new URLSearchParams(window.location.search);
-          params.set('msg', res.msg || '已保存修改');
+          params.set('msg', res.msg || (LANG === 'en' ? 'Changes saved' : '已保存修改'));
           window.location.href = BASE_PREFIX + '/admin?' + params.toString();
           return;
         }
-        showBatchMsg(res.msg || ('保存失败（HTTP ' + xhr.status + '）'), true);
+        showBatchMsg(res.msg || (LANG === 'en' ? ('Save failed (HTTP ' + xhr.status + ')') : ('保存失败（HTTP ' + xhr.status + '）')), true);
       } catch (e) {
-        showBatchMsg('保存失败（HTTP ' + xhr.status + '）', true);
+        showBatchMsg(LANG === 'en' ? ('Save failed (HTTP ' + xhr.status + ')') : ('保存失败（HTTP ' + xhr.status + '）'), true);
       }
       updateSaveBtn();
     };
@@ -684,7 +725,7 @@
   function openBatchDeleteModal() {
     var checked = getChecked();
     if (!checked.length) return;
-    document.getElementById('del-modal-text').textContent = '即将永久删除 ' + checked.length + ' 本书（含对应文件），操作无法撤销：';
+    document.getElementById('del-modal-text').textContent = LANG === 'en' ? ('Permanently delete ' + checked.length + ' book(s) and their files? This cannot be undone:') : ('即将永久删除 ' + checked.length + ' 本书（含对应文件），操作无法撤销：');
     document.getElementById('del-modal-list').innerHTML = checked.map(function (cb) {
       return '<div>· 《' + cb.dataset.title + '》</div>';
     }).join('');
@@ -752,6 +793,20 @@
     var input = document.getElementById('upload-files');
     var btn = document.getElementById('upload-submit');
     var queueEl = document.getElementById('upload-queue');
+  var fpNameEl = document.getElementById('upload-file-name');
+  if (input && fpNameEl) {
+    input.addEventListener('change', function () {
+      var fl = input.files || [];
+      if (!fl.length) {
+        fpNameEl.textContent = LANG === 'en' ? 'No file chosen' : '未选择任何文件';
+      } else if (fl.length === 1) {
+        fpNameEl.textContent = fl[0].name;
+      } else {
+        fpNameEl.textContent = LANG === 'en' ? (fl.length + ' files selected') : ('已选 ' + fl.length + ' 个文件');
+      }
+    });
+  }
+
     var wrap = document.getElementById('upload-progress');
     var fill = document.getElementById('upload-bar-fill');
     var statusText = document.getElementById('upload-status-text');
@@ -781,7 +836,7 @@
         var st = document.createElement('span');
         st.className = 'upload-q-state';
         st.id = 'uq-state-' + i;
-        st.textContent = '待上传 · ' + fmtMB(f.size);
+        st.textContent = (LANG === 'en' ? 'Queued · ' : '待上传 · ') + fmtMB(f.size);
         head.appendChild(name);
         head.appendChild(st);
         var bar = document.createElement('div');
@@ -805,7 +860,7 @@
       return new Promise(function (resolve) {
         var st = document.getElementById('uq-state-' + idx);
         var bfill = document.getElementById('uq-fill-' + idx);
-        if (st) st.textContent = '上传中 0%';
+        if (st) st.textContent = LANG === 'en' ? 'Uploading 0%' : '上传中 0%';
         var fd = new FormData();
         fd.append('files', file);
         fd.append('defer', '1');
@@ -814,20 +869,20 @@
           if (!ev.lengthComputable) return;
           var pct = Math.min(100, Math.round(ev.loaded * 100 / ev.total));
           if (bfill) bfill.style.width = pct + '%';
-          if (st) st.textContent = '上传中 ' + pct + '%（' + fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total) + '）';
+          if (st) st.textContent = LANG === 'en' ? ('Uploading ' + pct + '% (' + fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total) + ')') : ('上传中 ' + pct + '%（' + fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total) + '）');
         });
         xhr.addEventListener('load', function () {
           if (xhr.status >= 200 && xhr.status < 300) {
             if (bfill) bfill.style.width = '100%';
-            if (st) st.textContent = '已上传，等待统一转码';
+            if (st) st.textContent = LANG === 'en' ? 'Uploaded, queued for conversion' : '已上传，等待统一转码';
             resolve(true);
           } else {
-            if (st) st.textContent = '失败（HTTP ' + xhr.status + '）';
+            if (st) st.textContent = LANG === 'en' ? ('Failed (HTTP ' + xhr.status + ')') : ('失败（HTTP ' + xhr.status + '）');
             resolve(false);
           }
         });
         xhr.addEventListener('error', function () {
-          if (st) st.textContent = '网络中断';
+          if (st) st.textContent = LANG === 'en' ? 'Network error' : '网络中断';
           resolve(false);
         });
         xhr.open('POST', form.action, true);
@@ -842,11 +897,11 @@
       var total = files.length;
       renderSelectedQueue(files);
       btn.disabled = true;
-      btn.textContent = '上传中…';
+      btn.textContent = LANG === 'en' ? 'Uploading…' : '上传中…';
       wrap.classList.add('active');
       fill.style.width = '0%';
       pctText.textContent = '0 / ' + total;
-      statusText.textContent = '全部上传完成后才会开始后台转码';
+      statusText.textContent = LANG === 'en' ? 'Conversion starts after all uploads finish' : '全部上传完成后才会开始后台转码';
 
       var okCount = 0;
       var failCount = 0;
@@ -857,7 +912,7 @@
           var commit = new XMLHttpRequest();
           commit.open('POST', BASE_PREFIX + '/admin/upload/commit', true);
           commit.addEventListener('load', function () {
-            var msg = '已上传 ' + okCount + ' 本书' + (failCount ? '，失败 ' + failCount + ' 本' : '') + '，后台已开始统一转码';
+            var msg = LANG === 'en' ? ('Uploaded ' + okCount + ' book(s)' + (failCount ? ', ' + failCount + ' failed' : '') + '; conversion started') : ('已上传 ' + okCount + ' 本书' + (failCount ? '，失败 ' + failCount + ' 本' : '') + '，后台已开始统一转码');
             window.location.href = BASE_PREFIX + '/admin?msg=' + encodeURIComponent(msg);
           });
           commit.addEventListener('error', function () {

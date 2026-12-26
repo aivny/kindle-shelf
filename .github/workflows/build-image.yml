@@ -14,43 +14,66 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
+
+      - name: Check Docker Hub secrets
+        id: dh_check
+        env:
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [[ -n "$DH_USER" && -n "$DH_TOKEN" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+        if: steps.dh_check.outputs.enabled == 'true'
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}    
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Compute image tag
+      - name: Compute image tags
         id: meta
+        env:
+          DH_ENABLED: ${{ steps.dh_check.outputs.enabled }}
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          if [[ "$TAG" == "main" || "$TAG" == "master" ]]; then TAG="1.0.0"; fi
+          if [[ "$TAG" == "main" || "$TAG" == "master" ]]; then TAG="1.2.0"; fi
           echo "version=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          GHCR_IMG="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "tags<<EOF"
+            echo "${GHCR_IMG}:${TAG}"
+            echo "${GHCR_IMG}:latest"
+            if [[ "$DH_ENABLED" == "true" ]]; then
+              DH_IMG="${DH_USER,,}/kindle-shelf"
+              echo "${DH_IMG}:${TAG}"
+              echo "${DH_IMG}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build and push (amd64 + arm64)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
-            ${{ steps.meta.outputs.image }}:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/kindle-shelf:${{ steps.meta.outputs.version }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/kindle-shelf:latest
+          tags: ${{ steps.meta.outputs.tags }}
