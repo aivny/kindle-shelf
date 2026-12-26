@@ -648,7 +648,7 @@
     var avail = vh - topEl.offsetHeight - botEl.offsetHeight - 8;
     if (avail < 120) avail = 120;
 
-    for (var i = 0; i < items.length; i++) { items[i].className = "entry"; }
+    for (var i = 0; i < items.length; i++) { items[i].className = items[i].className.replace(/\s*\bhidden\b/g, ""); }
     pages = [];
     var bucket = [];
     var used = 0;
@@ -670,9 +670,9 @@
   }
 
   function renderPage() {
-    for (var i = 0; i < items.length; i++) { items[i].className = "entry hidden"; }
+    for (var i = 0; i < items.length; i++) { var c = items[i].className.replace(/\s*\bhidden\b/g, ""); items[i].className = c + " hidden"; }
     var active = pages[curPage] || [];
-    for (var j = 0; j < active.length; j++) { active[j].className = "entry"; }
+    for (var j = 0; j < active.length; j++) { active[j].className = active[j].className.replace(/\s*\bhidden\b/g, ""); }
     var prevTxt = (LANG === 'en') ? 'Prev' : '上一页';
     var nextTxt = (LANG === 'en') ? 'Next' : '下一页';
     var prevHtml = (pages.length > 1 && curPage > 0)

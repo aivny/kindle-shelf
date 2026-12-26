@@ -189,6 +189,10 @@ def get_setting(key: str, default: str = "") -> str:
     return row[0] if row else default
 
 
+def _tr(zh: str, en: str) -> str:
+    return en if get_setting("lang", "zh") == "en" else zh
+
+
 def set_setting(key: str, value: str):
     with db_lock:
         conn = get_conn()
