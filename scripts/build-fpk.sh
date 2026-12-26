@@ -7,7 +7,7 @@ set -euo pipefail
 #   ./scripts/build-fpk.sh ghcr.io/yourname/kindle-shelf 1.0.0
 
 IMAGE_REPO="${1:-}"
-VERSION="${2:-1.2.2}"
+VERSION="${2:-1.2.3}"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FNOS_DIR="${ROOT_DIR}/fnos"
 
