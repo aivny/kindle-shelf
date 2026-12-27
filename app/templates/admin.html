@@ -459,21 +459,25 @@
       <div>
         <input type="search" id="admin-search-input" class="text-input" placeholder="{{ 'Search title, author, tag, comment, or file...' if lang == 'en' else '搜索书名、作者、标签、评语或文件名（输入即筛选）' }}" oninput="filterAdminBooks(this.value)" style="width:100%;max-width:420px;">
       </div>
-      <div>
-        <strong>{{ 'Sort: ' if lang == 'en' else '排序：' }}</strong>
-        <a class="pill-link {% if sort == 'newest' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=newest{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Newest' if lang == 'en' else '最新收录' }}</a>
-        <a class="pill-link {% if sort == 'author' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=author{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Author' if lang == 'en' else '按作者首字母' }}</a>
-        <a class="pill-link {% if sort == 'title' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=title{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Title' if lang == 'en' else '按书名' }}</a>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;">
+        <div>
+          <strong>{{ 'Sort: ' if lang == 'en' else '排序：' }}</strong>
+          <a class="pill-link {% if sort == 'newest' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=newest{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Newest' if lang == 'en' else '最新收录' }}</a>
+          <a class="pill-link {% if sort == 'author' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=author{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Author' if lang == 'en' else '按作者首字母' }}</a>
+          <a class="pill-link {% if sort == 'title' %}active{% endif %}" href="{{ base_prefix }}/admin?sort=title{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Title' if lang == 'en' else '按书名' }}</a>
+        </div>
+        {% if authors %}
+        <div style="display:inline-flex;align-items:center;gap:6px;">
+          <strong>{{ 'Author: ' if lang == 'en' else '作者：' }}</strong>
+          <select class="text-input" aria-label="{{ 'Filter by author' if lang == 'en' else '按作者筛选' }}" onchange="location.href=this.value" style="padding:4px 8px;min-width:150px;max-width:240px;">
+            <option value="{{ base_prefix }}/admin?sort={{ sort }}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}" {% if not selected_author %}selected{% endif %}>{{ 'All authors' if lang == 'en' else '全部作者' }} ({{ authors | length }})</option>
+            {% for a in authors %}
+              <option value="{{ base_prefix }}/admin?sort={{ sort }}&author={{ a.name | urlencode }}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}" {% if selected_author == a.name %}selected{% endif %}>{{ a.initial }} · {{ a.name }} ({{ a.count }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
       </div>
-      {% if authors %}
-      <div>
-        <strong>{{ 'Author: ' if lang == 'en' else '作者：' }}</strong>
-        <a class="pill-link {% if not selected_author %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}">{{ 'All' if lang == 'en' else '全部' }}</a>
-        {% for a in authors %}
-          <a class="pill-link {% if selected_author == a.name %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}&author={{ a.name | urlencode }}">{{ a.initial }}·{{ a.name }}({{ a.count }})</a>
-        {% endfor %}
-      </div>
-      {% endif %}
       {% if all_tags %}
       <div>
         <strong>{{ 'Tags: ' if lang == 'en' else '标签（可多选）：' }}</strong>

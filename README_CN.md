@@ -1,6 +1,6 @@
 # Kindle Shelf（Calibre 版 · 飞牛 OS 标准应用）
 
-[English](/README.md) | [中文](./README_CN.md)
+[English](./README.md) | [中文](./README_CN.md)
 
 自建 Kindle 图书管理与自动转码网站，使用开源 **Calibre (`ebook-convert`)** 作为转换后端，无闭源组件再分发风险，支持通过环境变量灵活切换输出格式（`mobi` / `azw3` / `epub`）。
 
