@@ -1,6 +1,6 @@
 # Kindle Shelf
 
-[English](https://www.google.com/search?q=./README.md) | [中文](https://www.google.com/search?q=.%2FREADME_CN.md)
+[English](./README.md) | [中文](./README_CN.md)
 
 A lightweight, self-hosted Kindle book manager and auto-converter built with FastAPI and **Calibre (`ebook-convert`)**. Designed specifically for Kindle E-Ink browsers with a clean, minimalist reading interface, zero proprietary conversion binaries, and multi-architecture Docker support (`linux/amd64` and `linux/arm64`).
 
