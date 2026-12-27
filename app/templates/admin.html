@@ -96,6 +96,32 @@
   }
   .btn:hover { opacity: 0.88; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .hdr-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    text-decoration: none;
+    border-radius: 0;
+    box-sizing: border-box;
+    transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+  }
+  .hdr-icon-btn:focus { outline: none; }
+  @media (hover: hover) { .hdr-icon-btn:hover:not(:disabled) { border-color: var(--ink); } }
+  .hdr-icon-btn:active:not(:disabled) { border-color: var(--ink); }
+  .hdr-icon-btn.hdr-save { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  .hdr-icon-btn.hdr-save:disabled { background: var(--card); border-color: var(--border); color: var(--muted); opacity: 1; cursor: not-allowed; }
+  .setting-row form .btn { min-width: 56px; text-align: center; box-sizing: border-box; }
   .btn-light {
     background: var(--card);
     color: var(--ink);
@@ -347,12 +373,16 @@
       <h1>{{ site_name }} · {{ 'Admin' if lang == 'en' else '管理台' }}</h1>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <button type="button" class="btn" id="save-all-btn" onclick="saveAllEdits()" disabled>{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}</button>
-      <form method="post" action="{{ base_prefix }}/admin/settings/lang" style="display:inline;margin:0;">
+      <form method="post" action="{{ base_prefix }}/admin/settings/lang" style="display:inline-flex;margin:0;">
         <input type="hidden" name="lang" value="{{ 'zh' if lang == 'en' else 'en' }}">
-        <button type="submit" class="btn btn-light" title="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}">{{ '中文' if lang == 'en' else 'EN' }}</button>
+        <button type="submit" class="hdr-icon-btn" aria-label="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}" title="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;font-size:12px;font-weight:600;box-sizing:border-box;">{{ '中' if lang == 'en' else 'EN' }}</button>
       </form>
-      <a class="btn btn-light" href="{{ base_prefix }}/admin">{{ 'Refresh' if lang == 'en' else '刷新' }}</a>
+      <form method="post" action="{{ base_prefix }}/admin/settings/theme" style="display:inline-flex;margin:0;">
+        <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
+        <button type="submit" class="hdr-icon-btn" aria-label="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" title="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;box-sizing:border-box;">{% if theme == 'dark' %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>{% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>{% endif %}</button>
+      </form>
+      <button type="button" class="hdr-icon-btn hdr-save" id="save-all-btn" onclick="saveAllEdits()" disabled aria-label="{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}" title="{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+      <a class="hdr-icon-btn" href="{{ base_prefix }}/admin" aria-label="{{ 'Refresh' if lang == 'en' else '刷新' }}" title="{{ 'Refresh' if lang == 'en' else '刷新' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></a>
     </div>
   </div>
   <div class="sub-rule"></div>
@@ -372,21 +402,6 @@
           <button type="submit" class="btn">{{ 'Save' if lang == 'en' else '保存' }}</button>
         </form>
         <p class="hint">{{ 'Synced across Admin, Kindle UI, and browser tab title.' if lang == 'en' else '同步显示在后台标题、Kindle 端标题和浏览器标签。' }}</p>
-      </div>
-
-      <div class="setting-item">
-        <label>{{ 'Theme' if lang == 'en' else '深色 / 浅色' }}</label>
-        <div class="setting-row">
-          <form method="post" action="{{ base_prefix }}/admin/settings/theme">
-            <input type="hidden" name="theme" value="light">
-            <button type="submit" class="btn {% if theme != 'light' %}btn-light{% endif %}">{{ 'Light' if lang == 'en' else '浅色' }}</button>
-          </form>
-          <form method="post" action="{{ base_prefix }}/admin/settings/theme">
-            <input type="hidden" name="theme" value="dark">
-            <button type="submit" class="btn {% if theme != 'dark' %}btn-light{% endif %}">{{ 'Dark' if lang == 'en' else '深色' }}</button>
-          </form>
-        </div>
-        <p class="hint">{{ 'Applies to both Admin and Kindle UI.' if lang == 'en' else '同时作用于管理台和 Kindle 端。' }}</p>
       </div>
 
       <div class="setting-item">
@@ -634,7 +649,7 @@
     var isDisabled = isSavingAll || count === 0;
     var btn = document.getElementById('save-all-btn');
     var fbtn = document.getElementById('save-all-float');
-    if (btn) { btn.disabled = isDisabled; btn.textContent = label; }
+    if (btn) { btn.disabled = isDisabled; btn.title = label; btn.setAttribute('aria-label', label); }
     if (fbtn) { fbtn.disabled = isDisabled; fbtn.textContent = label; }
   }
   updateSaveBtn();
