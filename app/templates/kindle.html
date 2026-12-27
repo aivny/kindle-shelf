@@ -220,7 +220,7 @@
     }
     @media (hover: hover) { a.entry:hover { background: var(--hover-bg); } }
     a.entry:active { background: var(--hover-bg); }
-    .entry.hidden { display: none; }
+    .entry.hidden, a.entry.hidden, a.entry.has-cover.hidden { display: none !important; }
 
     .book-title {
       font-family: var(--serif);
@@ -501,7 +501,7 @@
     </div>
 
     <div class="tabs">
-      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ 'Shelf' if lang == 'en' else '书架' }}</a>
+      <a class="tab-item {% if active_tab == 'shelf' %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'Shelf' if lang == 'en' else '书架' }}</a>
       <a class="tab-item {% if active_tab == 'stats' %}active{% endif %}" href="/?tab=stats">{{ 'Stats' if lang == 'en' else '统计' }}</a>
     </div>
 
@@ -690,8 +690,8 @@
     pagerEl.innerHTML = html;
     var prevBtn = document.getElementById("p-prev");
     var nextBtn = document.getElementById("p-next");
-    if (prevBtn) prevBtn.onclick = function () { curPage--; renderPage(); };
-    if (nextBtn) nextBtn.onclick = function () { curPage++; renderPage(); };
+    if (prevBtn) prevBtn.onclick = function () { curPage--; renderPage(); if (window.scrollTo) window.scrollTo(0, 0); };
+    if (nextBtn) nextBtn.onclick = function () { curPage++; renderPage(); if (window.scrollTo) window.scrollTo(0, 0); };
   }
 
   var filterBtn = document.getElementById("filter-toggle-btn");
@@ -703,6 +703,7 @@
       } else {
         filterForm.className = "controls collapsed";
       }
+      curPage = 0;
       computePages();
     };
   }
