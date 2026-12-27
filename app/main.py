@@ -117,9 +117,28 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
+def parse_authors(raw: str) -> list[str]:
+    """Split comma-separated authors (English comma ','), strip & deduplicate preserving order."""
+    seen = set()
+    out: list[str] = []
+    for part in (raw or "").split(","):
+        a = part.strip()
+        if a and a not in seen:
+            seen.add(a)
+            out.append(a)
+    return out
+
+
+def format_authors(raw: str) -> str:
+    """Normalize author string using English comma ', ' separator."""
+    items = parse_authors(raw)
+    return ", ".join(items) if items else "未知作者"
+
+
 def compute_author_sort(author: str) -> tuple[str, str]:
-    """Return (initial_letter, sort_key) for author name (supports Chinese pinyin)."""
-    name = (author or "").strip()
+    """Return (initial_letter, sort_key) for the first author (supports Chinese pinyin)."""
+    items = parse_authors(author or "")
+    name = items[0] if items else ""
     if not name or name in ("未知作者", "未知作者"):
         return "#", "zzz"
     if _lazy_pinyin is not None:
@@ -254,11 +273,17 @@ def read_metadata_from_epub(epub_path: Path) -> tuple[str, str]:
                 return title, author
             opf_root = ET.fromstring(zf.read(opf_path))
             t_el = opf_root.find(".//{http://purl.org/dc/elements/1.1/}title")
-            a_el = opf_root.find(".//{http://purl.org/dc/elements/1.1/}creator")
+            a_els = opf_root.findall(".//{http://purl.org/dc/elements/1.1/}creator")
             if t_el is not None and t_el.text and t_el.text.strip():
                 title = t_el.text.strip()
-            if a_el is not None and a_el.text and a_el.text.strip():
-                author = a_el.text.strip()
+            creators: list[str] = []
+            for a_el in a_els:
+                if a_el.text and a_el.text.strip():
+                    for part in parse_authors(a_el.text):
+                        if part not in creators:
+                            creators.append(part)
+            if creators:
+                author = ", ".join(creators)
     except Exception:
         pass
     return title, author
@@ -524,18 +549,20 @@ def kindle_home(
     else:
         after_tag_rows = candidate_rows
 
-    # Step 2: Build available authors dropdown strictly from current tag/search subset
+    # Step 2: Build available authors dropdown strictly from current tag/search subset (multi-author aware)
     author_map: dict[str, dict] = {}
     for r in after_tag_rows:
-        aname = r["author"] or "未知作者"
-        if aname not in author_map:
-            author_map[aname] = {
-                "author": aname,
-                "author_initial": r["author_initial"] or "#",
-                "author_sort": r["author_sort"] or aname,
-                "cnt": 0,
-            }
-        author_map[aname]["cnt"] += 1
+        a_list = parse_authors(r["author"] or "") or ["未知作者"]
+        for aname in a_list:
+            if aname not in author_map:
+                a_ini, a_sk = compute_author_sort(aname)
+                author_map[aname] = {
+                    "author": aname,
+                    "author_initial": a_ini,
+                    "author_sort": a_sk,
+                    "cnt": 0,
+                }
+            author_map[aname]["cnt"] += 1
     author_rows = sorted(
         author_map.values(),
         key=lambda x: (x["author_sort"], x["author"]),
@@ -547,7 +574,7 @@ def kindle_home(
 
     # Step 3: Filter by author and paginate
     if author_strip:
-        all_rows = [r for r in after_tag_rows if (r["author"] or "未知作者") == author_strip]
+        all_rows = [r for r in after_tag_rows if author_strip in (parse_authors(r["author"] or "") or ["未知作者"])]
     else:
         all_rows = after_tag_rows
     total = len(all_rows)
@@ -713,23 +740,30 @@ def admin_home(
 
     with db_lock:
         conn = get_conn()
-        if author_strip:
-            rows = conn.execute(
-                f"SELECT * FROM books WHERE author = ? ORDER BY {order_sql}",
-                (author_strip,),
-            ).fetchall()
-        else:
-            rows = conn.execute(f"SELECT * FROM books ORDER BY {order_sql}").fetchall()
-        author_rows = conn.execute(
-            """
-            SELECT author, author_initial, author_sort, COUNT(*) as cnt
-            FROM books
-            GROUP BY author
-            ORDER BY author_sort ASC, author ASC
-            """
-        ).fetchall()
+        all_books_rows = conn.execute(f"SELECT * FROM books ORDER BY {order_sql}").fetchall()
         all_tag_rows = conn.execute("SELECT tags FROM books").fetchall()
         conn.close()
+
+    admin_author_map: dict[str, dict] = {}
+    for br in all_books_rows:
+        for aname in (parse_authors(br["author"] or "") or ["未知作者"]):
+            if aname not in admin_author_map:
+                a_ini, a_sk = compute_author_sort(aname)
+                admin_author_map[aname] = {
+                    "author": aname,
+                    "author_initial": a_ini,
+                    "author_sort": a_sk,
+                    "cnt": 0,
+                }
+            admin_author_map[aname]["cnt"] += 1
+    author_rows = sorted(
+        admin_author_map.values(),
+        key=lambda x: (x["author_sort"], x["author"]),
+    )
+    if author_strip:
+        rows = [br for br in all_books_rows if author_strip in (parse_authors(br["author"] or "") or ["未知作者"])]
+    else:
+        rows = all_books_rows
 
     tag_counts: dict[str, int] = {}
     for tr in all_tag_rows:
@@ -872,7 +906,7 @@ def admin_edit(
     tags: str | None = Form(None),
     new_id: str | None = Form(None),
 ):
-    new_author = author.strip() or "未知作者"
+    new_author = format_authors(author)
     ini, sk = compute_author_sort(new_author)
     target_id = book_id
     if new_id is not None and new_id.strip() != "":
@@ -967,7 +1001,7 @@ async def admin_batch_edit(request: Request):
             continue
         seen_old.add(old_id)
         title = str(raw.get("title", "")).strip() or "未命名"
-        author = str(raw.get("author", "")).strip() or "未知作者"
+        author = format_authors(str(raw.get("author", "")))
         if new_id in seen_new:
             return JSONResponse(
                 {"ok": False, "msg": f"本页有两本书都填了编号 {new_id}（《{seen_new[new_id]}》与《{title}》）"},

@@ -495,7 +495,7 @@
         <span class="meta-pill">{{ stats.total_books }} {{ 'books' if lang == 'en' else '本' }}</span>
         {% if q or selected_author or selected_tags %}
           <span class="meta-pill" style="color:var(--ink);font-weight:600;">{% if lang == 'en' %}{{ total }} found{% else %}筛选出 {{ total }} 本{% endif %}</span>
-          <a class="meta-pill" href="/" style="text-decoration:underline;text-underline-offset:2px;color:var(--ink);font-weight:600;">{{ 'Clear ×' if lang == 'en' else '清除筛选 ×' }}</a>
+          <span class="meta-pill"><a href="/" style="text-decoration:underline;text-underline-offset:2px;color:var(--ink);font-weight:600;">{{ 'Clear ×' if lang == 'en' else '清除筛选 ×' }}</a></span>
         {% endif %}
       </div>
     </div>

@@ -525,7 +525,7 @@
             <td>
               <div class="edit-row-box" data-book-id="{{ book.id }}">
                 <input class="edit-input" type="text" id="title-in-{{ book.id }}" value="{{ book.title }}" placeholder="{{ 'Title' if lang == 'en' else '书名' }}" oninput="markDirty({{ book.id }})">
-                <input class="edit-input" type="text" id="author-in-{{ book.id }}" value="{{ book.author }}" placeholder="{{ 'Author' if lang == 'en' else '作者' }}" oninput="markDirty({{ book.id }})">
+                <input class="edit-input" type="text" id="author-in-{{ book.id }}" value="{{ book.author }}" placeholder="{{ 'Authors (comma-separated)' if lang == 'en' else '作者（多个用英文逗号分隔）' }}" oninput="markDirty({{ book.id }})">
                 <input type="hidden" id="tags-val-{{ book.id }}" value="{{ book.tags }}">
                 <div class="tag-chips" id="tag-chips-{{ book.id }}">
                   {% for t in book.tag_list %}
