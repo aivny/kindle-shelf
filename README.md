@@ -1,75 +1,67 @@
 # Kindle Shelf
 
-[English](./README.md) | [简体中文](./readmeCN.md)
+[English](https://www.google.com/search?q=./README.md) | [中文](https://www.google.com/search?q=.%2FREADME_CN.md)
 
-**Kindle Shelf** is a lightweight, self-hosted web bookshelf and e-book conversion tool designed for e-ink devices (like Kindle) and modern browsers. Built with a focus on academic serif typography and distraction-free reading management, it supports Docker and fnOS (`.fpk`) deployments.
+A lightweight, self-hosted Kindle book manager and auto-converter built with FastAPI and **Calibre (`ebook-convert`)**. Designed specifically for Kindle E-Ink browsers with a clean, minimalist reading interface, zero proprietary conversion binaries, and multi-architecture Docker support (`linux/amd64` and `linux/arm64`).
 
-## ✨ Features
+## Features
 
-### E-Ink & Reading Experience
-- **Kindle-Optimized UI**: Non-scrolling pagination designed specifically for e-ink displays to avoid ghosting and sluggish scrolling.
-- **Tap-to-Download**: Clean row-based layout—simply tap a book row to download directly without cluttered per-book buttons.
-- **Customizable Appearance**: Switch between **Dark / Light** modes, toggle **book cover visibility** (with optional grayscale mode for e-ink), and customize your **site name**.
-- **Bilingual Support**: Seamless switching between **English** and **Chinese (EN/ZH)** interfaces.
+- **Calibre conversion engine**: Uses open-source `ebook-convert` to handle `.epub`, `.azw3`, `.mobi`, `.azw`, `.prc`, `.txt`, `.html`, `.htm`, `.pdf`, `.docx`, `.rtf`, and `.fb2`. Chinese `.txt` files are decoded with UTF-8 / GB18030 fallback and automatically split into chapters.
+- **Configurable output format**: Set `TARGET_FORMAT` to `mobi` (default, dual MOBI6+KF8), `azw3`, or `epub`.
+- **Two ingestion paths**: Upload through the web admin panel (`/admin`) or drop files directly into the watched `/ingest` directory.
+- **Kindle-optimized reader UI**:
+  - Compact layout with responsive sizing for both 6-inch Kindles (`< 900px`) and Kindle Scribe (`>= 900px`).
+  - Whole-row tap-to-download with uniform `2:3` grayscale book covers (240×360 JPEG, no gradients; toggleable on/off).
+  - Automatic viewport-based pagination (no scrolling required on E-Ink).
+  - Collapsible filter bar (search, multi-tag, author, sort), Shelf / Stats tabs, Light / Dark theme toggle, and full English / Chinese switching.
+- **Web Admin (`/admin`)**: Custom site title, theme/language/comment/cover toggles, live instant search, author and multi-tag filters, author sorting (with Chinese pinyin support), batch edit/delete, and upload progress tracking.
+- **Multi-arch ready**: Prebuilt images published via GitHub Actions for `linux/amd64` and `linux/arm64`.
 
-### Library Management
-- **Format Conversion**: Integrated with Calibre (`ebook-convert`) for automatic format conversion (e.g., to MOBI / AZW3 / EPUB) suitable for Kindle devices.
-- **Multi-Tag Intersection Filtering**: Filter books by combining multiple tags simultaneously, complete with live item counts and total result indicators.
-- **Smart Sorting & Numbering**: Sort books by author initials, filter by author, or use custom book numbering.
-- **Notes & Batch Actions**: Add italic quoted comments/reviews to books, use the live search filter, save changes in a single batch action, and perform batch deletions with confirmation prompts.
+## Quick Start (Docker)
 
-## 🚀 Deployment
-
-### Option 1: Docker (Recommended)
-
-Images are available on both **Docker Hub** and **GitHub Container Registry (GHCR)**.
+### Pull from Docker Hub
 
 ```bash
 docker run -d \
   --name kindle-shelf \
-  -p 8080:8080 \
-  -v /path/to/your/books:/app/books \
-  -v /path/to/your/data:/app/data \
+  -p 8090:8090 \
+  -e TZ=Asia/Shanghai \
+  -e TARGET_FORMAT=mobi \
+  -e SCAN_INTERVAL=5 \
+  -e KEEP_ORIGINAL=false \
+  -v /path/to/data:/data \
+  -v /path/to/ingest:/ingest \
   --restart unless-stopped \
   aivny/kindle-shelf:latest
 ```
 
-*Or pull from GHCR:*
-```bash
-docker pull ghcr.io/aivny/kindle-shelf:latest
-```
-
-### Option 2: Docker Compose
-
-```yaml
-version: "3.8"
-services:
-  kindle-shelf:
-    image: aivny/kindle-shelf:latest
-    container_name: kindle-shelf
-    restart: unless-stopped
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./books:/app/books
-      - ./data:/app/data
-```
-
-### Option 3: fnOS (飞牛 NAS)
-If you are using **fnOS**, you can install the pre-built `.fpk` package directly from the [Releases](https://github.com/aivny/kindle-shelf/releases) page.
-
-> **Note:** Make sure to map the ports and use `bridge` network mode (default) to avoid potential conflicts with host-network containers like Tailscale.
-
-## 🛠️ Development & Local Build
-
-If you want to build the Docker image locally:
+### Or build locally with Docker Compose
 
 ```bash
-git clone [https://github.com/aivny/kindle-shelf.git](https://github.com/aivny/kindle-shelf.git)
-cd kindle-shelf
-docker build -t kindle-shelf:local .
+docker compose up -d --build
 ```
 
-## 📄 License
+### Access
 
-This project is open source and available under the [MIT License](LICENSE).
+- **Kindle reader**: `http://<NAS-IP>:8090/`
+- **Admin panel**: `http://<NAS-IP>:8090/admin`
+- **Health check**: `http://<NAS-IP>:8090/healthz`
+
+> **NAS / fnOS networking tip**: In `bridge` mode, make sure TCP port `8090:8090` is mapped. If your container logs show `Uvicorn running on http://0.0.0.0:8090` but the page is unreachable from your LAN (for example due to host `iptables`/NAT or proxy/VPN container conflicts), switch the container network mode to **`host`**.
+
+## Environment Variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `HTTP_PORT` | `8090` | Listening port inside the container |
+| `TARGET_FORMAT` | `mobi` | Output format (`mobi`, `azw3`, or `epub`) |
+| `SCAN_INTERVAL` | `5` | Seconds between `/ingest` folder scans |
+| `KEEP_ORIGINAL` | `false` | Archive original uploaded files under `/data/originals` |
+| `DATA_DIR` | `/data` | SQLite database, converted books, and cover cache directory |
+| `INGEST_DIR` | `/ingest` | Watched drop folder for automatic import |
+| `TZ` | `UTC` | Container timezone (e.g., `Asia/Shanghai`) |
+
+## Build fnOS `.fpk` Package (Optional)
+
+1. Build the local image: `docker build -t kindle-shelf:1.2.4 .`
+2. On fnOS with `fnpack` installed, run: `bash scripts/build-fpk.sh`
