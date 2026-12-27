@@ -1,6 +1,6 @@
 # Kindle Shelf
 
-[English](./README.md) | [简体中文](./readmeCN.md)
+[English](./README.md) | [简体中文](./README_CN.md)
 
 **Kindle Shelf** is a lightweight, self-hosted web bookshelf and e-book conversion tool designed for e-ink devices (like Kindle) and modern browsers. Built with a focus on academic serif typography and distraction-free reading management, it supports Docker and fnOS (`.fpk`) deployments.
 
