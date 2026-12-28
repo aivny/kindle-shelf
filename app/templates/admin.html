@@ -843,7 +843,7 @@
       var shown = 0;
       for (var i = 0; i < window.ALL_TAGS_LIST.length && shown < 6; i++) {
         var tn = window.ALL_TAGS_LIST[i];
-        if (tags.indexOf(tn) !== -1) continue;
+        if (list.indexOf(tn) !== -1) continue;
         (function (tagName) {
           var sb = document.createElement('button');
           sb.type = 'button';

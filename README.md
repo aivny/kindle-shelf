@@ -63,5 +63,5 @@ docker compose up -d --build
 
 ## Build fnOS `.fpk` Package (Optional)
 
-1. Build the local image: `docker build -t kindle-shelf:1.3.6 .`
+1. Build the local image: `docker build -t kindle-shelf:1.3.7 .`
 2. On fnOS with `fnpack` installed, run: `bash scripts/build-fpk.sh`
