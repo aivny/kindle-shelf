@@ -229,7 +229,8 @@
       font-family: var(--serif);
       font-size: 17.5px;
       font-weight: 700;
-      line-height: 1.38;
+      line-height: 24px;
+      height: 24px;
       letter-spacing: 0.01em;
       color: var(--ink);
       white-space: nowrap;
@@ -240,6 +241,8 @@
       margin-top: 3px;
       font-family: var(--sans);
       font-size: 12.5px;
+      line-height: 18px;
+      height: 18px;
       color: var(--ink-3);
       white-space: nowrap;
       overflow: hidden;
@@ -250,7 +253,8 @@
       font-family: var(--sans);
       font-size: 13px;
       font-style: normal;
-      line-height: 1.6;
+      line-height: 21px;
+      height: 21px;
       color: var(--ink-2);
       border-left: 2px solid var(--line);
       padding-left: 10px;
@@ -258,12 +262,22 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .book-comment.is-empty {
+      border-left-color: transparent;
+      visibility: hidden;
+    }
     .book-tags {
       display: flex;
+      align-items: center;
       flex-wrap: nowrap;
       overflow: hidden;
       gap: 10px;
       margin-top: 8px;
+      height: 17px;
+      line-height: 17px;
+    }
+    .book-tags.is-empty {
+      visibility: hidden;
     }
     .book-tag {
       display: inline-block;
@@ -799,20 +813,22 @@
       {% for book in books %}
         <a class="entry{% if enable_covers %} has-cover{% endif %}" href="/download/{{ book.id }}.{{ book.ext | lower }}" onclick="openBookDetail({{ book.id }});return false;">
           <div class="entry-body">
-            <div class="book-title">{{ book.title }}</div>
-            <div class="book-author">{{ book.author }}</div>
-            {% if enable_comments and book.comment %}
-              <div class="book-comment">“{{ book.comment }}”</div>
+            <div class="book-title">{{ book.title or ' ' }}</div>
+            <div class="book-author">{{ book.author or ' ' }}</div>
+            {% if enable_comments %}
+              <div class="book-comment{% if not book.comment %} is-empty{% endif %}">{% if book.comment %}“{{ book.comment }}”{% else %}&nbsp;{% endif %}</div>
             {% endif %}
-            {% if book.tags %}
-              <div class="book-tags">
+            <div class="book-tags{% if not book.tags %} is-empty{% endif %}">
+              {% if book.tags %}
                 {% for bt in book.tags.replace(',', '，').split('，') %}
                   {% if bt.strip() %}
                     <span class="book-tag">{{ bt.strip() }}</span>
                   {% endif %}
                 {% endfor %}
-              </div>
-            {% endif %}
+              {% else %}
+                &nbsp;
+              {% endif %}
+            </div>
           </div>
           {% if enable_covers %}
           <div class="book-cover-box">

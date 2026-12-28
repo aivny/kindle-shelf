@@ -238,8 +238,13 @@ def set_setting(key: str, value: str):
         conn.close()
 
 
-def sanitize_filename(name: str) -> str:
+def sanitize_filename(name: str, max_bytes: int = 120) -> str:
     cleaned = re.sub(r'[\\/:*?"<>|\r\n\t]+', "_", name).strip(" ._")
+    if not cleaned:
+        return f"book_{uuid.uuid4().hex[:8]}"
+    encoded = cleaned.encode("utf-8")
+    if len(encoded) > max_bytes:
+        cleaned = encoded[:max_bytes].decode("utf-8", errors="ignore").rstrip(" ._")
     return cleaned or f"book_{uuid.uuid4().hex[:8]}"
 
 
@@ -743,7 +748,7 @@ def ingest_watcher():
                         continue
                     if not wait_file_stable(item, wait_sec=1.0):
                         continue
-                    staged = WORK_DIR / f"stage_{uuid.uuid4().hex[:8]}_{item.name}"
+                    staged = WORK_DIR / f"stage_{uuid.uuid4().hex[:8]}_{sanitize_filename(item.stem)}{item.suffix.lower()}"
                     try:
                         if item.parent == WORK_DIR and item.name.startswith("stage_"):
                             target = item
