@@ -435,7 +435,7 @@
     @media (max-width: 899px) {
       .top-bar { padding: 8px 12px 6px; }
       .header-row { align-items: center; gap: 8px; }
-      .site-title { font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .site-title { font-size: 17px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .theme-icon-btn, .lang-icon-btn, .filter-toggle-btn { width: 28px; height: 28px; font-size: 11px; }
       .theme-icon-btn svg, .filter-toggle-btn svg { width: 14px; height: 14px; }
       .meta-pills { margin-top: 5px; }
@@ -794,9 +794,9 @@
   </div>
   {% else %}
   <div class="list-area" id="k-list">
-    {% if all_books %}
-      {% for book in all_books %}
-        <a class="entry{% if enable_covers %} has-cover{% endif %}" href="/download/{{ book.id }}.{{ book.ext | lower }}" onclick="openBookDetail({{ book.id }});return false;" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
+    {% if books %}
+      {% for book in books %}
+        <a class="entry{% if enable_covers %} has-cover{% endif %}" href="/download/{{ book.id }}.{{ book.ext | lower }}" onclick="openBookDetail({{ book.id }});return false;">
           <div class="entry-body">
             <div class="book-title">{{ book.title }}</div>
             <div class="book-author">{{ book.author }}</div>
@@ -856,72 +856,58 @@
   </div>
 </div>
 
-<!-- Lightweight ES5 auto-pagination using real window.innerHeight (compatible with older Kindle browsers) -->
+<!-- Lightweight ES5 adaptive screen-fit page size (saves ks_ps cookie for true server-side pagination) -->
 <script>
 (function () {
-  var LANG = {{ lang | tojson }};
+  var CUR_PS = {{ per_page | tojson }};
+  var HAS_PS_PREF = {{ 'true' if has_ps_pref else 'false' }};
   var listEl = document.getElementById("k-list");
   var topEl = document.getElementById("k-top");
   var botEl = document.getElementById("k-bottom");
-  var pagerEl = document.getElementById("k-pager");
-  if (!listEl || !topEl || !botEl || !pagerEl) return;
 
-  var items = [];
-  var nodes = listEl.getElementsByClassName("entry");
-  for (var i = 0; i < nodes.length; i++) { items.push(nodes[i]); }
-  if (!items.length) return;
-
-  var pages = [];
-  var curPage = 0;
-
-  function computePages() {
+  function calcFit() {
+    var vw = window.innerWidth || document.documentElement.clientWidth || 600;
     var vh = window.innerHeight || document.documentElement.clientHeight || 600;
-    var avail = vh - topEl.offsetHeight - botEl.offsetHeight - 8;
+    var topH = topEl ? topEl.offsetHeight : 110;
+    var botH = botEl ? botEl.offsetHeight : 52;
+    var avail = vh - topH - botH - 8;
     if (avail < 120) avail = 120;
-
-    for (var i = 0; i < items.length; i++) { items[i].className = items[i].className.replace(/\s*\bhidden\b/g, ""); }
-    pages = [];
-    var bucket = [];
-    var used = 0;
-    for (var j = 0; j < items.length; j++) {
-      var h = items[j].offsetHeight;
-      if (bucket.length > 0 && used + h > avail) {
-        pages.push(bucket);
-        bucket = [items[j]];
-        used = h;
+    var rowH = 124;
+    if (listEl) {
+      var entries = listEl.getElementsByClassName("entry");
+      if (entries.length && entries[0].offsetHeight > 40) {
+        rowH = entries[0].offsetHeight;
       } else {
-        bucket.push(items[j]);
-        used += h;
+        rowH = vw <= 899 ? 112 : (vw >= 900 ? 146 : 124);
       }
     }
-    if (bucket.length) pages.push(bucket);
-    if (curPage >= pages.length) curPage = pages.length - 1;
-    if (curPage < 0) curPage = 0;
-    renderPage();
+    var fit = Math.floor(avail / rowH);
+    if (fit < 3) fit = 3;
+    if (fit > 12) fit = 12;
+    return fit;
   }
 
-  function renderPage() {
-    for (var i = 0; i < items.length; i++) { var c = items[i].className.replace(/\s*\bhidden\b/g, ""); items[i].className = c + " hidden"; }
-    var active = pages[curPage] || [];
-    for (var j = 0; j < active.length; j++) { active[j].className = active[j].className.replace(/\s*\bhidden\b/g, ""); }
-    var prevTxt = (LANG === 'en') ? 'Prev' : '上一页';
-    var nextTxt = (LANG === 'en') ? 'Next' : '下一页';
-    var prevHtml = (pages.length > 1 && curPage > 0)
-      ? '<button type="button" id="p-prev">' + prevTxt + '</button>'
-      : '<span class="pager-disabled" aria-disabled="true">' + prevTxt + '</span>';
-    var midHtml = '<span class="current">' + ((LANG === 'en') ? ('Page ' + (curPage + 1) + ' / ' + pages.length) : ('第 ' + (curPage + 1) + ' / ' + pages.length + ' 页')) + '</span>';
-    var nextHtml = (pages.length > 1 && curPage < pages.length - 1)
-      ? '<button type="button" id="p-next">' + nextTxt + '</button>'
-      : '<span class="pager-disabled" aria-disabled="true">' + nextTxt + '</span>';
-    var html =
-      '<div class="pager-cell pager-prev">' + prevHtml + '</div>' +
-      '<div class="pager-cell pager-mid">' + midHtml + '</div>' +
-      '<div class="pager-cell pager-next">' + nextHtml + '</div>';
-    pagerEl.innerHTML = html;
-    var prevBtn = document.getElementById("p-prev");
-    var nextBtn = document.getElementById("p-next");
-    if (prevBtn) prevBtn.onclick = function () { curPage--; renderPage(); if (window.scrollTo) window.scrollTo(0, 0); };
-    if (nextBtn) nextBtn.onclick = function () { curPage++; renderPage(); if (window.scrollTo) window.scrollTo(0, 0); };
+  function savePsCookie(n) {
+    try {
+      document.cookie = "ks_ps=" + n + "; path=/; max-age=31536000; SameSite=Lax";
+    } catch (e) {}
+  }
+
+  if (listEl) {
+    var fit = calcFit();
+    savePsCookie(fit);
+    if (!HAS_PS_PREF && fit !== CUR_PS && window.location.search.indexOf("ps=") === -1) {
+      var sep = window.location.search ? "&" : "?";
+      window.location.replace(window.location.pathname + window.location.search + sep + "ps=" + fit);
+      return;
+    }
+    if (window.addEventListener) {
+      var resizeTimer = null;
+      window.addEventListener("resize", function () {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () { savePsCookie(calcFit()); }, 200);
+      });
+    }
   }
 
   var filterBtn = document.getElementById("filter-toggle-btn");
@@ -933,14 +919,7 @@
       } else {
         filterForm.className = "controls collapsed";
       }
-      curPage = 0;
-      computePages();
     };
-  }
-
-  computePages();
-  if (window.addEventListener) {
-    window.addEventListener("resize", computePages);
   }
 })();
 </script>
@@ -961,20 +940,13 @@
     </div>
   </div>
 </div>
-<script type="application/json" id="books-meta-json">{{ all_books | tojson | replace('</', '<\/') }}</script>
 <script>
 (function() {
   var IS_EN = {{ 'true' if lang == 'en' else 'false' }};
   var SHOW_COVERS = {{ 'true' if enable_covers else 'false' }};
   var SHOW_COMMENTS = {{ 'true' if enable_comments else 'false' }};
-  var metaMap = {};
-  try {
-    var el = document.getElementById('books-meta-json');
-    var list = el ? JSON.parse(el.textContent || '[]') : [];
-    for (var i = 0; i < list.length; i++) {
-      metaMap[String(list[i].id)] = list[i];
-    }
-  } catch (e) {}
+  var metaCache = {};
+  var activeBookId = null;
 
   function escHtml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1009,16 +981,7 @@
       dn.disabled = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
     }
   }
-  window.scrollBookDetail = function(dir) {
-    var sc = document.getElementById('bd-scroll');
-    if (!sc) return;
-    var step = Math.max(80, Math.floor(sc.clientHeight * 0.78));
-    sc.scrollTop = sc.scrollTop + dir * step;
-    syncPager();
-  };
-  window.openBookDetail = function(id) {
-    var b = metaMap[String(id)];
-    if (!b) return;
+  function renderBookDetail(b) {
     var metas = [];
     if (b.publisher) metas.push((IS_EN ? 'Publisher: ' : '出版社：') + '<strong>' + escHtml(b.publisher) + '</strong>');
     if (b.pub_date) metas.push((IS_EN ? 'Published: ' : '出版日期：') + '<strong>' + escHtml(b.pub_date) + '</strong>');
@@ -1058,7 +1021,7 @@
       var srcExt = escHtml(b.source_ext || b.ext || '');
       html += '<div class="bd-section"><div class="bd-section-label">' + (IS_EN ? 'SOURCE' : '来源信息') + '</div>'
         + '<p class="bd-desc" style="color:var(--ink-3);">'
-        + (IS_EN ? ('No embedded EPUB metadata found for this ' + srcExt + ' file.') : ('该 ' + srcExt + ' 源文件未包含内嵌简介与出版信息。'))
+        + (IS_EN ? ('No embedded metadata found for this ' + srcExt + ' file.') : ('该 ' + srcExt + ' 文件未包含内嵌简介与出版信息。'))
         + '</p></div>';
     }
 
@@ -1070,9 +1033,53 @@
     dl.textContent = (IS_EN ? 'Download ' : '下载 ') + ext;
     var sn = document.getElementById('bd-size-note');
     if (sn) sn.textContent = b.size || '';
-    document.getElementById('bd-backdrop').classList.add('open');
     sc.scrollTop = 0;
     syncPager();
+  }
+  window.scrollBookDetail = function(dir) {
+    var sc = document.getElementById('bd-scroll');
+    if (!sc) return;
+    var step = Math.max(80, Math.floor(sc.clientHeight * 0.78));
+    sc.scrollTop = sc.scrollTop + dir * step;
+    syncPager();
+  };
+  window.openBookDetail = function(id) {
+    var key = String(id);
+    activeBookId = key;
+    var bd = document.getElementById('bd-backdrop');
+    var sc = document.getElementById('bd-scroll');
+    var dl = document.getElementById('bd-download-btn');
+    var sn = document.getElementById('bd-size-note');
+    if (!bd || !sc) return;
+
+    if (metaCache[key]) {
+      bd.classList.add('open');
+      renderBookDetail(metaCache[key]);
+      return;
+    }
+
+    sc.innerHTML = '<div style="padding:32px 0;text-align:center;color:var(--ink-3);font-size:13px;">' + (IS_EN ? 'Loading…' : '加载中…') + '</div>';
+    if (sn) sn.textContent = '';
+    if (dl) { dl.href = '#'; dl.textContent = IS_EN ? 'Download' : '下载'; }
+    bd.classList.add('open');
+    syncPager();
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/book/' + encodeURIComponent(key), true);
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState !== 4) return;
+      if (activeBookId !== key) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          metaCache[key] = data;
+          renderBookDetail(data);
+          return;
+        } catch (e) {}
+      }
+      sc.innerHTML = '<div style="padding:32px 0;text-align:center;color:var(--ink-3);font-size:13px;">' + (IS_EN ? 'Failed to load book details.' : '加载书籍详情失败。') + '</div>';
+    };
+    xhr.send();
   };
   window.closeBookDetail = function() {
     var bd = document.getElementById('bd-backdrop');

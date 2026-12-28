@@ -54,7 +54,10 @@ if KEEP_ORIGINAL:
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+from fastapi.middleware.gzip import GZipMiddleware
+
 app = FastAPI(title="Kindle Shelf")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 def get_base_prefix(request: Request) -> str:
     return getattr(request.state, "base_prefix", "")
@@ -188,6 +191,8 @@ def init_db():
                 conn.execute(f"ALTER TABLE books ADD COLUMN {_col} TEXT NOT NULL DEFAULT ''")
         if "cover_ver" not in cols:
             conn.execute("ALTER TABLE books ADD COLUMN cover_ver INTEGER NOT NULL DEFAULT 0")
+        if "meta_scanned" not in cols:
+            conn.execute("ALTER TABLE books ADD COLUMN meta_scanned INTEGER NOT NULL DEFAULT 0")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -588,9 +593,9 @@ def process_single_file(src_path: Path, original_name: str | None = None):
             """
             INSERT INTO books (
                 title, author, author_initial, author_sort, source_name, source_ext,
-                description, publisher, pub_date, language, isbn, status, created_at
+                description, publisher, pub_date, language, isbn, meta_scanned, status, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'converting', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'converting', ?)
             """,
             (
                 title, author, ini, sk, display_src, ext,
@@ -704,6 +709,7 @@ def _backfill_epub_metadata():
                 """
                 SELECT id, source_name, file_name FROM books
                 WHERE status = 'ready'
+                  AND meta_scanned = 0
                   AND description = '' AND publisher = '' AND pub_date = '' AND language = '' AND isbn = ''
                 """
             ).fetchall()
@@ -720,19 +726,21 @@ def _backfill_epub_metadata():
             if not cand:
                 continue
             extra = read_book_extra_metadata(cand)
-            if any(extra.values()):
-                with db_lock:
-                    conn = get_conn()
+            with db_lock:
+                conn = get_conn()
+                if any(extra.values()):
                     conn.execute(
                         """
                         UPDATE books
-                        SET description = ?, publisher = ?, pub_date = ?, language = ?, isbn = ?
+                        SET description = ?, publisher = ?, pub_date = ?, language = ?, isbn = ?, meta_scanned = 1
                         WHERE id = ?
                         """,
                         (extra["description"], extra["publisher"], extra["pub_date"], extra["language"], extra["isbn"], r["id"]),
                     )
-                    conn.commit()
-                    conn.close()
+                else:
+                    conn.execute("UPDATE books SET meta_scanned = 1 WHERE id = ?", (r["id"],))
+                conn.commit()
+                conn.close()
     except Exception as exc:
         print(f"[backfill] error: {exc}", flush=True)
 
@@ -756,8 +764,19 @@ def kindle_home(
     tab: str = Query("shelf"),
     sort: str = Query("newest"),
     page: int = Query(1, ge=1),
+    ps: int = Query(0, ge=0, le=50),
 ):
-    per_page = 8
+    raw_cookie_ps = request.cookies.get("ks_ps", "")
+    cookie_ps = int(raw_cookie_ps) if raw_cookie_ps.isdigit() else 0
+    if 3 <= ps <= 20:
+        per_page = ps
+        has_ps_pref = True
+    elif 3 <= cookie_ps <= 20:
+        per_page = cookie_ps
+        has_ps_pref = True
+    else:
+        per_page = 8
+        has_ps_pref = False
     offset = (page - 1) * per_page
     q_strip = q.strip()
     author_strip = author.strip()
@@ -897,11 +916,6 @@ def kindle_home(
             "source_ext": (r["source_ext"] or "").lstrip(".").upper(),
             "size": human_size(r["file_size"]),
             "created_at": r["created_at"][:10],
-            "description": r["description"] or "",
-            "publisher": r["publisher"] or "",
-            "pub_date": r["pub_date"] or "",
-            "language": r["language"] or "",
-            "isbn": r["isbn"] or "",
             "cover_ver": r["cover_ver"] or 0,
         }
         for r in rows
@@ -911,38 +925,18 @@ def kindle_home(
         for ar in author_rows
     ]
 
-    all_books = [
-        {
-            "id": r["id"],
-            "title": r["title"],
-            "author": r["author"],
-            "author_initial": r["author_initial"],
-            "comment": r["comment"],
-            "tags": r["tags"],
-            "ext": Path(r["file_name"]).suffix.lstrip(".").upper() if r["file_name"] else TARGET_FORMAT.upper(),
-            "source_ext": (r["source_ext"] or "").lstrip(".").upper(),
-            "size": human_size(r["file_size"]),
-            "created_at": r["created_at"][:10],
-            "description": r["description"] or "",
-            "publisher": r["publisher"] or "",
-            "pub_date": r["pub_date"] or "",
-            "language": r["language"] or "",
-            "isbn": r["isbn"] or "",
-            "cover_ver": r["cover_ver"] or 0,
-        }
-        for r in all_rows
-    ]
     return templates.TemplateResponse(
         request=request,
         name="kindle.html",
         context={
             "books": books,
-            "all_books": all_books,
             "authors": authors,
             "selected_author": author_strip,
             "sort": sort_mode,
             "q": q_strip,
             "page": page,
+            "per_page": per_page,
+            "has_ps_pref": has_ps_pref,
             "total": total,
             "total_pages": total_pages,
             "target_format": TARGET_FORMAT.upper(),
@@ -959,6 +953,37 @@ def kindle_home(
         },
     )
 
+
+
+@app.get("/api/book/{book_id}")
+def get_book_detail(book_id: int):
+    with db_lock:
+        conn = get_conn()
+        r = conn.execute(
+            "SELECT * FROM books WHERE id = ? AND status = 'ready'",
+            (book_id,),
+        ).fetchone()
+        conn.close()
+    if not r:
+        raise HTTPException(status_code=404, detail="Book not found")
+    return JSONResponse({
+        "id": r["id"],
+        "title": r["title"],
+        "author": r["author"],
+        "author_initial": r["author_initial"],
+        "comment": r["comment"],
+        "tags": r["tags"],
+        "ext": Path(r["file_name"]).suffix.lstrip(".").upper() if r["file_name"] else TARGET_FORMAT.upper(),
+        "source_ext": (r["source_ext"] or "").lstrip(".").upper(),
+        "size": human_size(r["file_size"]),
+        "created_at": (r["created_at"] or "")[:10],
+        "description": r["description"] or "",
+        "publisher": r["publisher"] or "",
+        "pub_date": r["pub_date"] or "",
+        "language": r["language"] or "",
+        "isbn": r["isbn"] or "",
+        "cover_ver": r["cover_ver"] or 0,
+    })
 
 
 @app.get("/download/{book_ref}")
@@ -1679,7 +1704,7 @@ def serve_cover(book_id: int):
     return FileResponse(
         cover_path,
         media_type="image/jpeg",
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
 
 
