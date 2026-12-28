@@ -989,17 +989,27 @@
         });
         xhr.addEventListener('load', function () {
           if (xhr.status >= 200 && xhr.status < 300) {
+            var data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
             if (bfill) bfill.style.width = '100%';
-            if (st) st.textContent = LANG === 'en' ? 'Uploaded, queued for conversion' : '已上传，等待统一转码';
-            resolve(true);
+            if (data.duplicates > 0 && !data.saved) {
+              if (st) st.textContent = LANG === 'en' ? 'Duplicate skipped' : '已跳过（重复书籍）';
+              resolve('dup');
+            } else if (data.skipped > 0 && !data.saved) {
+              if (st) st.textContent = LANG === 'en' ? 'Unsupported format' : '不支持的格式';
+              resolve('fail');
+            } else {
+              if (st) st.textContent = LANG === 'en' ? 'Uploaded, queued for conversion' : '已上传，等待统一转码';
+              resolve('ok');
+            }
           } else {
             if (st) st.textContent = LANG === 'en' ? ('Failed (HTTP ' + xhr.status + ')') : ('失败（HTTP ' + xhr.status + '）');
-            resolve(false);
+            resolve('fail');
           }
         });
         xhr.addEventListener('error', function () {
           if (st) st.textContent = LANG === 'en' ? 'Network error' : '网络中断';
-          resolve(false);
+          resolve('fail');
         });
         xhr.open('POST', form.action, true);
         xhr.send(fd);
@@ -1020,6 +1030,7 @@
       statusText.textContent = LANG === 'en' ? 'Conversion starts after all uploads finish' : '全部上传完成后才会开始后台转码';
 
       var okCount = 0;
+      var dupCount = 0;
       var failCount = 0;
       var idx = 0;
 
@@ -1028,7 +1039,20 @@
           var commit = new XMLHttpRequest();
           commit.open('POST', BASE_PREFIX + '/admin/upload/commit', true);
           commit.addEventListener('load', function () {
-            var msg = LANG === 'en' ? ('Uploaded ' + okCount + ' book(s)' + (failCount ? ', ' + failCount + ' failed' : '') + '; conversion started') : ('已上传 ' + okCount + ' 本书' + (failCount ? '，失败 ' + failCount + ' 本' : '') + '，后台已开始统一转码');
+            var msg;
+            if (LANG === 'en') {
+              if (!okCount && dupCount) {
+                msg = 'No new books uploaded; ' + dupCount + ' duplicate(s) skipped' + (failCount ? ', ' + failCount + ' failed' : '');
+              } else {
+                msg = 'Uploaded ' + okCount + ' book(s)' + (dupCount ? ', ' + dupCount + ' duplicate(s) skipped' : '') + (failCount ? ', ' + failCount + ' failed' : '') + (okCount ? '; conversion started' : '');
+              }
+            } else {
+              if (!okCount && dupCount) {
+                msg = '无新书上传，已跳过重复 ' + dupCount + ' 本' + (failCount ? '，失败 ' + failCount + ' 本' : '');
+              } else {
+                msg = '已上传 ' + okCount + ' 本书' + (dupCount ? '，跳过重复 ' + dupCount + ' 本' : '') + (failCount ? '，失败 ' + failCount + ' 本' : '') + (okCount ? '，后台已开始统一转码' : '');
+              }
+            }
             window.location.href = BASE_PREFIX + '/admin?msg=' + encodeURIComponent(msg);
           });
           commit.addEventListener('error', function () {
@@ -1038,9 +1062,11 @@
           return;
         }
         var curIdx = idx++;
-        uploadOne(files[curIdx], curIdx).then(function (ok) {
-          if (ok) okCount++; else failCount++;
-          var done = okCount + failCount;
+        uploadOne(files[curIdx], curIdx).then(function (res) {
+          if (res === 'ok') okCount++;
+          else if (res === 'dup') dupCount++;
+          else failCount++;
+          var done = okCount + dupCount + failCount;
           fill.style.width = Math.round(done * 100 / total) + '%';
           pctText.textContent = done + ' / ' + total;
           next();

@@ -1,4 +1,5 @@
 from typing import Optional
+import hashlib
 import html
 import os
 import re
@@ -193,6 +194,9 @@ def init_db():
             conn.execute("ALTER TABLE books ADD COLUMN cover_ver INTEGER NOT NULL DEFAULT 0")
         if "meta_scanned" not in cols:
             conn.execute("ALTER TABLE books ADD COLUMN meta_scanned INTEGER NOT NULL DEFAULT 0")
+        if "source_hash" not in cols:
+            conn.execute("ALTER TABLE books ADD COLUMN source_hash TEXT NOT NULL DEFAULT ''")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_books_source_hash ON books(source_hash)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -577,11 +581,54 @@ def wait_file_stable(path: Path, wait_sec: float = 1.0) -> bool:
         return False
 
 
+_staged_hashes: dict[str, str] = {}
+
+
+def compute_file_sha256(path: Path) -> str:
+    """Stream-compute lowercase hex SHA-256 digest of a source file."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def find_book_by_hash(digest: str):
+    """Return existing non-error book row matching source_hash, or None."""
+    if not digest:
+        return None
+    with db_lock:
+        conn = get_conn()
+        row = conn.execute(
+            "SELECT id, title, status FROM books WHERE source_hash = ? AND status != 'error' LIMIT 1",
+            (digest,),
+        ).fetchone()
+        conn.close()
+    return row
+
+
 def process_single_file(src_path: Path, original_name: str | None = None):
     ext = src_path.suffix.lower()
     if ext not in SUPPORTED_EXTS:
         return
     display_src = strip_stage_prefix(original_name or src_path.name)
+    try:
+        src_hash = compute_file_sha256(src_path)
+    except OSError:
+        return
+    dup = find_book_by_hash(src_hash)
+    if dup:
+        print(
+            f"[dedup] skip duplicate '{display_src}' (sha256={src_hash[:12]}..., matches #{dup['id']} '{dup['title']}')",
+            flush=True,
+        )
+        try:
+            if src_path.exists():
+                src_path.unlink()
+        except OSError:
+            pass
+        return
+
     title, author = read_metadata(src_path)
     extra_meta = read_book_extra_metadata(src_path)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -593,9 +640,9 @@ def process_single_file(src_path: Path, original_name: str | None = None):
             """
             INSERT INTO books (
                 title, author, author_initial, author_sort, source_name, source_ext,
-                description, publisher, pub_date, language, isbn, meta_scanned, status, created_at
+                description, publisher, pub_date, language, isbn, source_hash, meta_scanned, status, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'converting', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'converting', ?)
             """,
             (
                 title, author, ini, sk, display_src, ext,
@@ -604,6 +651,7 @@ def process_single_file(src_path: Path, original_name: str | None = None):
                 extra_meta.get("pub_date", ""),
                 extra_meta.get("language", ""),
                 extra_meta.get("isbn", ""),
+                src_hash,
                 now,
             ),
         )
@@ -1200,6 +1248,8 @@ def admin_home(
 async def admin_upload(files: list[UploadFile] = File(...), defer: str = Form("0")):
     saved = 0
     skipped = 0
+    duplicates = 0
+    batch_seen_hashes: set[str] = set()
     should_defer = defer in ("1", "true", "yes")
     for uf in files:
         if not uf.filename:
@@ -1212,17 +1262,47 @@ async def admin_upload(files: list[UploadFile] = File(...), defer: str = Form("0
         # When defer=1, write with .uploading suffix so ingest_watcher waits until the whole batch completes
         suffix = ".uploading" if should_defer else ""
         dest = WORK_DIR / f"stage_{uuid.uuid4().hex[:8]}_{safe_name}{suffix}"
+        h = hashlib.sha256()
         with open(dest, "wb") as f:
             while chunk := await uf.read(1024 * 1024):
+                h.update(chunk)
                 f.write(chunk)
+        digest = h.hexdigest()
+
+        is_dup = (digest in batch_seen_hashes) or (find_book_by_hash(digest) is not None)
+        if not is_dup and should_defer:
+            with db_lock:
+                # Prune stale staged entries whose files no longer exist
+                stale = [k for k in _staged_hashes if not (WORK_DIR / k).exists()]
+                for k in stale:
+                    _staged_hashes.pop(k, None)
+                if digest in _staged_hashes.values():
+                    is_dup = True
+        if is_dup:
+            try:
+                dest.unlink()
+            except OSError:
+                pass
+            duplicates += 1
+            continue
+
+        batch_seen_hashes.add(digest)
+        if should_defer:
+            with db_lock:
+                _staged_hashes[dest.name] = digest
         saved += 1
 
     if should_defer:
-        return {"ok": True, "saved": saved, "skipped": skipped}
+        return {"ok": True, "saved": saved, "skipped": skipped, "duplicates": duplicates}
 
     tip = _tr(f"已接收 {saved} 本书，后台正在自动处理为 Kindle 可下载格式", f"Received {saved} book(s); converting in the background")
+    if duplicates:
+        tip += _tr(f"（已跳过 {duplicates} 本重复书籍）", f" ({duplicates} duplicate(s) skipped)")
     if skipped:
-        tip += f"（已跳过 {skipped} 个不支持的文件；当前支持 EPUB/AZW3/MOBI/AZW/PRC/TXT/HTML/PDF/DOCX/RTF/FB2）"
+        tip += _tr(
+            f"（已跳过 {skipped} 个不支持的文件；当前支持 EPUB/AZW3/MOBI/AZW/PRC/TXT/HTML/PDF/DOCX/RTF/FB2）",
+            f" ({skipped} unsupported file(s) skipped)",
+        )
     return RedirectResponse(url=f"/admin?msg={quote(tip)}", status_code=303)
 
 
@@ -1240,6 +1320,8 @@ def admin_upload_commit():
                 committed += 1
             except OSError:
                 pass
+    with db_lock:
+        _staged_hashes.clear()
     return {"ok": True, "committed": committed}
 
 
