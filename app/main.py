@@ -1101,6 +1101,20 @@ def admin_home(
     if no_cover_only:
         rows = [r for r in rows if not _book_has_cover(r["id"])]
 
+    # Compute dynamic tag filter facets from current filtered subset, keeping global all_tags order locked
+    admin_global_order = {t["name"]: idx for idx, t in enumerate(all_tags)}
+    admin_facet_counts: dict[str, int] = {}
+    for r in rows:
+        for t in set(parse_tags(r["tags"] or "")):
+            admin_facet_counts[t] = admin_facet_counts.get(t, 0) + 1
+    for st in selected_tags:
+        if st not in admin_facet_counts:
+            admin_facet_counts[st] = 0
+    filter_tags = [
+        {"name": k, "count": v}
+        for k, v in sorted(admin_facet_counts.items(), key=lambda x: (admin_global_order.get(x[0], 10**9), -x[1], x[0]))
+    ]
+
     total_filtered = len(rows)
     total_admin_pages = max(1, (total_filtered + per_page - 1) // per_page)
     if page > total_admin_pages:
@@ -1154,6 +1168,7 @@ def admin_home(
             "authors": authors,
             "selected_author": author_strip,
             "all_tags": all_tags,
+            "filter_tags": filter_tags,
             "selected_tags": selected_tags,
             "sort": sort_mode,
             "enable_comments": get_setting("enable_comments", "1") == "1",

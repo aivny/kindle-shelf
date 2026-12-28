@@ -55,7 +55,7 @@ jobs:
           DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          if [[ "$TAG" == "main" || "$TAG" == "master" ]]; then TAG="2.0.1"; fi
+          if [[ "$TAG" == "main" || "$TAG" == "master" ]]; then TAG="2.0.2"; fi
           echo "version=${TAG}" >> "$GITHUB_OUTPUT"
           GHCR_IMG="ghcr.io/${GITHUB_REPOSITORY,,}"
           {

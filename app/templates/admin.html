@@ -531,11 +531,11 @@
         </div>
         {% endif %}
       </div>
-      {% if all_tags %}
+      {% if filter_tags %}
       <div>
         <strong>{{ 'Tags: ' if lang == 'en' else '标签（可多选）：' }}</strong>
         <a class="pill-link {% if not selected_tags %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'All' if lang == 'en' else '全部' }}</a>
-        {% for t in all_tags %}
+        {% for t in filter_tags %}
           {% if t.name in selected_tags %}
             {% set rem = selected_tags | reject("equalto", t.name) | list %}
             <a class="pill-link active" href="{{ base_prefix }}/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if rem %}&tag={{ rem | join(',') | urlencode }}{% endif %}">{{ t.name }}({{ t.count }}) ×</a>

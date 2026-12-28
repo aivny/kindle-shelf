@@ -712,7 +712,7 @@
         <div class="site-title">{{ site_name }}</div>
         <div class="header-actions">
           {% if active_tab == 'shelf' %}
-          <button type="button" class="filter-toggle-btn {% if q or selected_author or selected_tags %}active{% endif %}" id="filter-toggle-btn" aria-label="{{ 'Filter' if lang == 'en' else '筛选' }}" title="{{ 'Filter' if lang == 'en' else '筛选' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></button>
+          <button type="button" class="filter-toggle-btn {% if filter_open %}active{% endif %}" id="filter-toggle-btn" aria-label="{{ 'Filter' if lang == 'en' else '筛选' }}" title="{{ 'Filter' if lang == 'en' else '筛选' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></button>
           {% endif %}
           {% if active_tab == 'stats' %}{% set current_next = '/?tab=stats' %}{% else %}{% set ns = namespace(u='/?tab=shelf&sort=' ~ sort) %}{% if q %}{% set ns.u = ns.u ~ '&q=' ~ (q | urlencode) %}{% endif %}{% if selected_author %}{% set ns.u = ns.u ~ '&author=' ~ (selected_author | urlencode) %}{% endif %}{% for st in selected_tags %}{% set ns.u = ns.u ~ '&tag=' ~ (st | urlencode) %}{% endfor %}{% set current_next = ns.u %}{% endif %}
           <a class="lang-icon-btn" href="/lang/toggle?next={{ current_next | urlencode }}" aria-label="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}" title="{{ '切换为中文' if lang == 'en' else 'Switch to English' }}">{{ '中' if lang == 'en' else 'EN' }}</a>
@@ -934,9 +934,11 @@
     filterBtn.onclick = function () {
       if (filterForm.className.indexOf("collapsed") !== -1) {
         filterForm.className = "controls";
+        if (filterBtn.className.indexOf("active") === -1) filterBtn.className += " active";
         syncFilterUrl(true);
       } else {
         filterForm.className = "controls collapsed";
+        filterBtn.className = filterBtn.className.replace(/\s*\bactive\b/g, "");
         syncFilterUrl(false);
       }
     };
