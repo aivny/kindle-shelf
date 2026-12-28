@@ -940,6 +940,8 @@ def kindle_home(
             "all_books": all_books,
             "authors": authors,
             "selected_author": author_strip,
+            "all_tags": all_tags,
+            "selected_tags": selected_tags,
             "sort": sort_mode,
             "q": q_strip,
             "page": page,
