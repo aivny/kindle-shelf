@@ -186,6 +186,8 @@ def init_db():
         for _col in ("description", "publisher", "pub_date", "language", "isbn"):
             if _col not in cols:
                 conn.execute(f"ALTER TABLE books ADD COLUMN {_col} TEXT NOT NULL DEFAULT ''")
+        if "cover_ver" not in cols:
+            conn.execute("ALTER TABLE books ADD COLUMN cover_ver INTEGER NOT NULL DEFAULT 0")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -805,6 +807,7 @@ def kindle_home(
             "pub_date": r["pub_date"] or "",
             "language": r["language"] or "",
             "isbn": r["isbn"] or "",
+            "cover_ver": r["cover_ver"] or 0,
         }
         for r in rows
     ]
@@ -830,6 +833,7 @@ def kindle_home(
             "pub_date": r["pub_date"] or "",
             "language": r["language"] or "",
             "isbn": r["isbn"] or "",
+            "cover_ver": r["cover_ver"] or 0,
         }
         for r in all_rows
     ]
@@ -899,6 +903,7 @@ def admin_home(
     sort: str = Query("newest"),
     page: int = Query(1, ge=1),
     per_page: int = Query(10, ge=5, le=100),
+    no_cover: int = Query(0),
 ):
     author_strip = author.strip()
     selected_tags = parse_tags(tag)
@@ -948,6 +953,14 @@ def admin_home(
     if selected_tags:
         rows = [r for r in rows if all(st in parse_tags(r["tags"] or "") for st in selected_tags)]
 
+    def _book_has_cover(book_id: int) -> bool:
+        return (COVERS_DIR / f"{book_id}.jpg").exists()
+
+    no_cover_count = sum(1 for r in rows if not _book_has_cover(r["id"]))
+    no_cover_only = bool(no_cover) and no_cover_count > 0
+    if no_cover_only:
+        rows = [r for r in rows if not _book_has_cover(r["id"])]
+
     total_filtered = len(rows)
     total_admin_pages = max(1, (total_filtered + per_page - 1) // per_page)
     if page > total_admin_pages:
@@ -973,6 +986,8 @@ def admin_home(
             "tags": r["tags"],
             "tag_list": parse_tags(r["tags"] or ""),
             "created_at": r["created_at"],
+            "has_cover": _book_has_cover(r["id"]),
+            "cover_ver": r["cover_ver"] or 0,
         })
     authors = [
         {"name": ar["author"], "initial": ar["author_initial"], "count": ar["cnt"]}
@@ -986,6 +1001,8 @@ def admin_home(
             "books": books,
             "ready_count": ready_count,
             "error_count": error_count,
+            "no_cover_count": no_cover_count,
+            "no_cover_only": no_cover_only,
             "total_count": total_filtered,
             "page": page,
             "per_page": per_page,
@@ -1431,6 +1448,130 @@ def get_or_extract_cover(book_id: int) -> Optional[Path]:
     except OSError:
         pass
     return None
+
+
+def _embed_cover_into_book(book_id: int, highres_path: Path):
+    """Run Calibre ebook-convert --cover in background and atomically replace target file."""
+    tmp_out: Path | None = None
+    try:
+        with db_lock:
+            conn = get_conn()
+            row = conn.execute("SELECT title, author, file_name, status FROM books WHERE id = ?", (book_id,)).fetchone()
+            conn.close()
+        if not row or row["status"] != "ready" or not row["file_name"]:
+            return
+        book_path = LIBRARY_DIR / row["file_name"]
+        if not book_path.exists():
+            return
+        ec = shutil.which("ebook-convert")
+        if not ec:
+            return
+        converter_status["busy"] = True
+        converter_status["current_file"] = f"cover:{row['file_name']}"
+        ext = book_path.suffix.lower()
+        tmp_out = WORK_DIR / f"cover_embed_{book_id}_{uuid.uuid4().hex[:6]}{ext}"
+        cmd = [ec, str(book_path), str(tmp_out), "--cover", str(highres_path), "--output-profile", "tablet"]
+        if ext == ".mobi":
+            cmd += ["--mobi-file-type", "both", "--mobi-keep-original-images", "--share-not-sync"]
+        if row["title"]:
+            cmd += ["--title", row["title"]]
+        if row["author"] and row["author"] != "未知作者":
+            cmd += ["--authors", row["author"]]
+        env = os.environ.copy()
+        env.setdefault("QT_QPA_PLATFORM", "offscreen")
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
+        if res.returncode == 0 and tmp_out.exists() and tmp_out.stat().st_size > 0:
+            os.replace(str(tmp_out), str(book_path))
+            new_size = book_path.stat().st_size
+            with db_lock:
+                conn = get_conn()
+                conn.execute("UPDATE books SET file_size = ? WHERE id = ?", (new_size, book_id))
+                conn.commit()
+                conn.close()
+        else:
+            print(f"[cover-embed] failed book={book_id} rc={res.returncode}", flush=True)
+    except Exception as exc:
+        print(f"[cover-embed] error book={book_id}: {exc}", flush=True)
+    finally:
+        converter_status["busy"] = False
+        converter_status["current_file"] = ""
+        for p in (tmp_out, highres_path):
+            if p and p.exists():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+
+@app.post("/admin/book/{book_id}/cover")
+async def admin_upload_cover(book_id: int, file: UploadFile = File(...)):
+    """Upload a custom cover: immediately update 240x360 grayscale shelf thumbnail, embed high-res into book in background."""
+    with db_lock:
+        conn = get_conn()
+        row = conn.execute("SELECT id, file_name, status, cover_ver FROM books WHERE id = ?", (book_id,)).fetchone()
+        conn.close()
+    if not row:
+        return JSONResponse({"ok": False, "msg": _tr("图书不存在", "Book not found")}, status_code=404)
+
+    raw_bytes = await file.read()
+    if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+        return JSONResponse({"ok": False, "msg": _tr("图片需小于 5 MB", "Image must be under 5 MB")}, status_code=400)
+
+    ext = Path(file.filename or "cover.jpg").suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+        return JSONResponse({"ok": False, "msg": _tr("仅支持 JPG / PNG / WebP", "Only JPG / PNG / WebP supported")}, status_code=400)
+
+    tmp_raw = WORK_DIR / f"cover_raw_{book_id}_{uuid.uuid4().hex[:6]}{ext}"
+    highres_jpg = WORK_DIR / f"cover_hi_{book_id}_{uuid.uuid4().hex[:6]}.jpg"
+    dst_thumb = COVERS_DIR / f"{book_id}.jpg"
+    marker = COVERS_DIR / f"{book_id}.nocover"
+    try:
+        tmp_raw.write_bytes(raw_bytes)
+        from PIL import Image, ImageOps
+        with Image.open(tmp_raw) as im:
+            im = ImageOps.exif_transpose(im)
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            elif im.mode == "L":
+                im = im.convert("RGB")
+            # Save sanitized high-res copy (max 1200x1800) for embedding into MOBI/EPUB
+            hi = im.copy()
+            hi.thumbnail((1200, 1800), Image.Resampling.LANCZOS)
+            hi.save(highres_jpg, format="JPEG", quality=90)
+        if not _normalize_cover_2x3(tmp_raw, dst_thumb):
+            raise RuntimeError("thumbnail normalize failed")
+        if marker.exists():
+            marker.unlink()
+    except Exception as exc:
+        for p in (tmp_raw, highres_jpg):
+            if p.exists():
+                try: p.unlink()
+                except OSError: pass
+        return JSONResponse({"ok": False, "msg": _tr("无法解析该图片", "Invalid image file")}, status_code=400)
+    finally:
+        if tmp_raw.exists():
+            try: tmp_raw.unlink()
+            except OSError: pass
+
+    new_ver = int(time.time())
+    with db_lock:
+        conn = get_conn()
+        conn.execute("UPDATE books SET cover_ver = ? WHERE id = ?", (new_ver, book_id))
+        conn.commit()
+        conn.close()
+
+    # Background embed into book file (atomic replace)
+    if row["status"] == "ready" and row["file_name"]:
+        threading.Thread(target=_embed_cover_into_book, args=(book_id, highres_jpg), daemon=True).start()
+    elif highres_jpg.exists():
+        try: highres_jpg.unlink()
+        except OSError: pass
+
+    return JSONResponse({
+        "ok": True,
+        "cover_ver": new_ver,
+        "msg": _tr("已更新封面，后台正在写入电子书…", "Cover updated; embedding into book…"),
+    })
 
 
 @app.get("/cover/{book_id}")

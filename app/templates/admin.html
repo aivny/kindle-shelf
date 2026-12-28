@@ -122,6 +122,25 @@
   .hdr-icon-btn.hdr-save { background: var(--accent); border-color: var(--accent); color: var(--card); }
   .hdr-icon-btn.hdr-save:disabled { background: var(--card); border-color: var(--border); color: var(--muted); opacity: 1; cursor: not-allowed; }
   .setting-row form .btn { min-width: 56px; text-align: center; box-sizing: border-box; }
+  .icon-act-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    box-sizing: border-box;
+    border-radius: 0;
+    text-decoration: none;
+  }
+  .icon-act-btn:focus { outline: none; }
+  @media (hover: hover) { .icon-act-btn:hover { border-color: var(--ink); color: var(--ink); } }
+  .icon-act-btn.is-missing { border-style: dashed; border-color: var(--ink); color: var(--ink); }
+  .icon-act-btn.is-del:hover { border-color: var(--err-text); color: var(--err-text); }
   .btn-light {
     background: var(--card);
     color: var(--ink);
@@ -378,8 +397,8 @@
         <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
         <button type="submit" class="hdr-icon-btn" aria-label="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" title="{{ 'Toggle theme' if lang == 'en' else '切换深浅色模式' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;box-sizing:border-box;">{% if theme == 'dark' %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>{% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>{% endif %}</button>
       </form>
-      <button type="button" class="hdr-icon-btn hdr-save" id="save-all-btn" onclick="saveAllEdits()" disabled aria-label="{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}" title="{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
       <a class="hdr-icon-btn" href="{{ base_prefix }}/admin" aria-label="{{ 'Refresh' if lang == 'en' else '刷新' }}" title="{{ 'Refresh' if lang == 'en' else '刷新' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></a>
+      <button type="button" class="hdr-icon-btn hdr-save" id="save-all-btn" onclick="saveAllEdits()" disabled aria-label="{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}" title="{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
     </div>
   </div>
   <div class="sub-rule"></div>
@@ -486,6 +505,11 @@
           </select>
         </div>
         {% endif %}
+        {% if no_cover_count and no_cover_count > 0 %}
+        <div>
+          <a class="pill-link {% if no_cover_only %}active{% endif %}" href="{{ base_prefix }}/admin?sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}{% if not no_cover_only %}&no_cover=1{% endif %}">{{ 'No cover' if lang == 'en' else '无封面' }} ({{ no_cover_count }})</a>
+        </div>
+        {% endif %}
       </div>
       {% if all_tags %}
       <div>
@@ -550,9 +574,11 @@
                   <button type="button" class="btn btn-light" style="padding:3px 8px;font-size:12px;" onclick="addTagFromInput({{ book.id }})">+</button>
                 </div>
                 {% if all_tags %}
-                <div class="tag-suggest">
-                  {% for t in all_tags[:8] %}
-                    <button type="button" onclick="addTag({{ book.id }}, '{{ t.name }}')">+{{ t.name }}</button>
+                <div class="tag-suggest" id="tag-suggest-{{ book.id }}">
+                  {% for t in all_tags if t.name not in book.tag_list %}
+                    {% if loop.index <= 6 %}
+                    <button type="button" data-tag="{{ t.name }}" onclick="addTag({{ book.id }}, this.getAttribute('data-tag'))">+{{ t.name }}</button>
+                    {% endif %}
                   {% endfor %}
                 </div>
                 {% endif %}
@@ -570,24 +596,27 @@
                 <span class="badge b-ready">{{ 'Ready' if lang == 'en' else '已就绪' }}</span>
                 <div class="hint">{{ book.size }}</div>
               {% elif book.status == 'converting' %}
-                <span class="badge b-conv">转换中</span>
+                <span class="badge b-conv">{{ 'Converting' if lang == 'en' else '转换中' }}</span>
               {% else %}
                 <span class="badge b-err">{{ 'Failed' if lang == 'en' else '失败' }}</span>
                 <div class="hint" style="color:var(--err-text);max-width:220px;word-break:break-all;">{{ book.error_msg }}</div>
               {% endif %}
             </td>
             <td>
-              {% if book.status == 'ready' %}
-                <a class="btn btn-light" style="padding:4px 10px;font-size:13px;margin-bottom:6px;" href="/download/{{ book.id }}.{{ target_format | lower }}">{{ 'Download' if lang == 'en' else '下载' }}</a>
-              {% endif %}
-              <form method="post" action="{{ base_prefix }}/admin/delete/{{ book.id }}" onsubmit="return confirm('{{ 'Delete this book?' if lang == 'en' else '确认删除这本书吗？' }}');">
-                <button class="btn btn-danger" type="submit">{{ 'Delete' if lang == 'en' else '删除' }}</button>
-              </form>
+              <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;">
+                {% if book.status == 'ready' %}
+                  <a class="icon-act-btn" href="/download/{{ book.id }}.{{ target_format | lower }}" title="{{ 'Download' if lang == 'en' else '下载' }}" aria-label="{{ 'Download' if lang == 'en' else '下载' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
+                {% endif %}
+                <button type="button" id="cov-btn-{{ book.id }}" class="icon-act-btn{% if not book.has_cover %} is-missing{% endif %}" onclick="triggerCoverUpload({{ book.id }})" title="{% if book.has_cover %}{{ 'Replace cover' if lang == 'en' else '更换封面' }}{% else %}{{ 'Upload cover (missing)' if lang == 'en' else '上传封面（当前缺封面）' }}{% endif %}" aria-label="{{ 'Upload cover' if lang == 'en' else '上传封面' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
+                <form method="post" action="{{ base_prefix }}/admin/delete/{{ book.id }}" style="display:inline-flex;margin:0;" onsubmit="return confirm('{{ 'Delete this book?' if lang == 'en' else '确认删除这本书吗？' }}');">
+                  <button class="icon-act-btn is-del" type="submit" title="{{ 'Delete' if lang == 'en' else '删除' }}" aria-label="{{ 'Delete' if lang == 'en' else '删除' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+                </form>
+              </div>
             </td>
           </tr>
           {% else %}
           <tr>
-            <td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">暂无图书，请上传或放进监控目录。</td>
+            <td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">{{ 'No books found.' if lang == 'en' else '暂无图书，请上传或放进监控目录。' }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -636,6 +665,7 @@
 <button type="button" class="save-float-btn" id="save-all-float" onclick="saveAllEdits()" disabled>{{ 'Save Changes' if lang == 'en' else '保存本页修改' }}</button>
 
 <script>
+  window.ALL_TAGS_LIST = {{ (all_tags | map(attribute='name') | list) | tojson | replace('</', '<\\/') }};
 
   var BASE_PREFIX = {{ base_prefix | tojson }};
   var LANG = {{ lang | tojson }};
@@ -807,6 +837,23 @@
       chip.appendChild(btn);
       box.appendChild(chip);
     });
+    var sugBox = document.getElementById('tag-suggest-' + id);
+    if (sugBox && Array.isArray(window.ALL_TAGS_LIST)) {
+      sugBox.innerHTML = '';
+      var shown = 0;
+      for (var i = 0; i < window.ALL_TAGS_LIST.length && shown < 6; i++) {
+        var tn = window.ALL_TAGS_LIST[i];
+        if (tags.indexOf(tn) !== -1) continue;
+        (function (tagName) {
+          var sb = document.createElement('button');
+          sb.type = 'button';
+          sb.textContent = '+' + tagName;
+          sb.addEventListener('click', function () { addTag(id, tagName); });
+          sugBox.appendChild(sb);
+        })(tn);
+        shown++;
+      }
+    }
   }
   function addTag(id, raw) {
     var hidden = document.getElementById('tags-val-' + id);
@@ -1050,6 +1097,53 @@
       initFloatSave();
     }
   })();
+
+  var _coverTargetId = null;
+  function triggerCoverUpload(id) {
+    _coverTargetId = id;
+    var inp = document.getElementById('admin-cover-picker');
+    if (!inp) {
+      inp = document.createElement('input');
+      inp.type = 'file';
+      inp.id = 'admin-cover-picker';
+      inp.accept = 'image/jpeg,image/png,image/webp';
+      inp.style.display = 'none';
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        var tid = _coverTargetId;
+        inp.value = '';
+        if (!f || !tid) return;
+        if (f.size > 5 * 1024 * 1024) {
+          showBatchMsg(LANG === 'en' ? 'Image must be under 5 MB' : '图片需小于 5 MB', true);
+          return;
+        }
+        var fd = new FormData();
+        fd.append('file', f);
+        var btn = document.getElementById('cov-btn-' + tid);
+        if (btn) btn.disabled = true;
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', BASE_PREFIX + '/admin/book/' + encodeURIComponent(tid) + '/cover', true);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (btn) btn.disabled = false;
+          var res = {};
+          try { res = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+          if (xhr.status >= 200 && xhr.status < 300 && res.ok) {
+            if (btn) {
+              btn.classList.remove('is-missing');
+              btn.title = LANG === 'en' ? 'Replace cover' : '更换封面';
+            }
+            showBatchMsg(res.msg || (LANG === 'en' ? 'Cover updated' : '已更新封面'), false);
+          } else {
+            showBatchMsg(res.msg || (LANG === 'en' ? 'Cover upload failed' : '封面上传失败'), true);
+          }
+        };
+        xhr.send(fd);
+      });
+      document.body.appendChild(inp);
+    }
+    inp.click();
+  }
 </script>
 
 

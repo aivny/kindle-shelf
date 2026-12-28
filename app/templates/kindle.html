@@ -814,7 +814,7 @@
           </div>
           {% if enable_covers %}
           <div class="book-cover-box">
-            <img class="book-cover-img" src="/cover/{{ book.id }}" alt="{{ book.title }}" loading="lazy" onerror="this.parentNode.className='book-cover-box no-img';">
+            <img class="book-cover-img" src="/cover/{{ book.id }}{% if book.cover_ver %}?v={{ book.cover_ver }}{% endif %}" alt="{{ book.title }}" loading="lazy" onerror="this.parentNode.className='book-cover-box no-img';">
             <span class="book-cover-fallback">{{ book.title[:1] }}</span>
           </div>
           {% endif %}
@@ -1027,7 +1027,7 @@
 
     var html = '<div class="bd-top">';
     if (SHOW_COVERS) {
-      html += '<img class="bd-cover" src="/cover/' + encodeURIComponent(String(b.id)) + '" alt="' + escHtml(b.title) + '" onerror="this.style.display=\'none\'">';
+      html += '<img class="bd-cover" src="/cover/' + encodeURIComponent(String(b.id)) + (b.cover_ver ? '?v=' + encodeURIComponent(String(b.cover_ver)) : '') + '" alt="' + escHtml(b.title) + '" onerror="this.style.display=\'none\'">';
     }
     html += '<div class="bd-head"><h2 class="bd-title" id="bd-title">' + escHtml(b.title) + '</h2>'
       + '<div class="bd-author">' + escHtml(b.author) + '</div>';
