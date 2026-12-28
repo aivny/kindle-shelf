@@ -899,7 +899,7 @@
       }
     }
     var fit = Math.floor(avail / rowH);
-    if (fit < 3) fit = 3;
+    if (fit < 1) fit = 1;
     if (fit > 12) fit = 12;
     return fit;
   }
@@ -946,9 +946,33 @@
       }
     } catch (e) {}
   }
+  function buildUrlWithPs(n) {
+    var u = window.location.pathname + window.location.search;
+    if (/[?&]ps=\d+/.test(u)) {
+      u = u.replace(/([?&])ps=\d+/, "$1ps=" + n);
+    } else {
+      u += (u.indexOf("?") === -1 ? "?" : "&") + "ps=" + n;
+    }
+    return u;
+  }
+  function reflowForFilterState() {
+    if (!listEl) return;
+    var newFit = calcFit();
+    savePsCookie(newFit);
+    if (newFit !== CUR_PS) {
+      CUR_PS = newFit;
+      var targetUrl = buildUrlWithPs(newFit);
+      if (window.loadShelfPage) {
+        window.loadShelfPage(targetUrl, false);
+      } else {
+        window.location.replace(targetUrl);
+      }
+    }
+  }
   if (filterBtn && filterForm) {
     filterBtn.onclick = function () {
-      if (filterForm.className.indexOf("collapsed") !== -1) {
+      var opening = filterForm.className.indexOf("collapsed") !== -1;
+      if (opening) {
         filterForm.className = "controls";
         if (filterBtn.className.indexOf("active") === -1) filterBtn.className += " active";
         syncFilterUrl(true);
@@ -957,6 +981,7 @@
         filterBtn.className = filterBtn.className.replace(/\s*\bactive\b/g, "");
         syncFilterUrl(false);
       }
+      reflowForFilterState();
     };
   }
 })();
@@ -1274,6 +1299,7 @@
     }
   }
 
+  window.loadShelfPage = loadShelfPage;
   if (document.getElementById('k-list')) {
     pageHtmlCache[window.location.pathname + window.location.search] = '';
     schedulePrefetch();

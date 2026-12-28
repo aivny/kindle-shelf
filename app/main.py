@@ -831,10 +831,10 @@ def kindle_home(
 ):
     raw_cookie_ps = request.cookies.get("ks_ps", "")
     cookie_ps = int(raw_cookie_ps) if raw_cookie_ps.isdigit() else 0
-    if 3 <= ps <= 20:
+    if 1 <= ps <= 20:
         per_page = ps
         has_ps_pref = True
-    elif 3 <= cookie_ps <= 20:
+    elif 1 <= cookie_ps <= 20:
         per_page = cookie_ps
         has_ps_pref = True
     else:
