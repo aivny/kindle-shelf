@@ -367,6 +367,7 @@
       align-items: stretch;
       gap: 0;
       padding: 8px 0;
+      border-bottom: none;
     }
     .stat-row-top {
       display: flex;
@@ -496,7 +497,7 @@
       padding: 16px;
       z-index: 900;
     }
-    body.dark .bd-backdrop { background: rgba(18, 18, 18, 0.9); }
+    [data-theme="dark"] .bd-backdrop { background: rgba(18, 18, 18, 0.9); }
     .bd-backdrop.open { display: flex; }
     .bd-card {
       position: relative;
@@ -504,7 +505,7 @@
       max-width: 500px;
       height: 520px;
       max-height: 76vh;
-      background: var(--surface);
+      background: var(--paper);
       color: var(--ink);
       border: 2px solid var(--ink);
       box-sizing: border-box;
@@ -520,7 +521,7 @@
       width: 28px;
       height: 28px;
       border: 1px solid var(--line);
-      background: var(--surface-soft);
+      background: var(--pill-bg);
       color: var(--ink);
       font-size: 18px;
       line-height: 1;
@@ -583,7 +584,7 @@
       pointer-events: auto;
     }
     .bd-arrow:focus { outline: none; }
-    .bd-arrow:disabled { color: var(--muted); cursor: default; opacity: 0.24; }
+    .bd-arrow:disabled { color: var(--ink-3); cursor: default; opacity: 0.24; }
     .bd-arrow:hover:not(:disabled), .bd-arrow:active:not(:disabled) { background: transparent; color: var(--ink); }
     .bd-top {
       display: flex;
@@ -598,7 +599,7 @@
       border: 1px solid var(--line);
       filter: contrast(1.05);
       flex-shrink: 0;
-      background: var(--surface-soft);
+      background: var(--pill-bg);
     }
     .bd-head { flex: 1; min-width: 0; }
     .bd-title {
@@ -618,7 +619,7 @@
     .bd-tags { display: flex; flex-wrap: wrap; gap: 4px; }
     .bd-tag {
       font-size: 11px;
-      color: var(--muted);
+      color: var(--ink-3);
       border: 1px solid var(--line);
       padding: 1px 6px;
       line-height: 1.4;
@@ -632,7 +633,7 @@
       flex-wrap: wrap;
       gap: 6px 14px;
       font-size: 12px;
-      color: var(--muted);
+      color: var(--ink-3);
       line-height: 1.45;
     }
     .bd-meta strong { color: var(--ink); font-weight: 600; }
@@ -641,7 +642,7 @@
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      color: var(--muted);
+      color: var(--ink-3);
       margin: 0 0 4px;
     }
     .bd-comment {
@@ -649,7 +650,7 @@
       line-height: 1.55;
       padding: 8px 10px;
       border-left: 3px solid var(--ink);
-      background: var(--surface-soft);
+      background: var(--pill-bg);
       margin: 0;
     }
     .bd-desc {
@@ -663,7 +664,7 @@
     .bd-footer {
       padding: 12px 18px;
       border-top: 1px solid var(--line);
-      background: var(--surface);
+      background: var(--paper);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -671,16 +672,16 @@
     }
     .bd-size-note {
       font-size: 12px;
-      color: var(--muted);
+      color: var(--ink-3);
       line-height: 1.2;
     }
     .bd-download {
       min-width: 124px;
       height: 36px;
       padding: 0 18px;
-      border: 1px solid var(--ink);
-      background: var(--ink);
-      color: var(--surface);
+      border: 1px solid var(--active-bg);
+      background: var(--active-bg);
+      color: var(--active-ink);
       font-family: var(--sans);
       font-size: 13px;
       font-weight: 600;
@@ -1056,7 +1057,7 @@
     } else if (!b.publisher && !b.pub_date && !b.isbn) {
       var srcExt = escHtml(b.source_ext || b.ext || '');
       html += '<div class="bd-section"><div class="bd-section-label">' + (IS_EN ? 'SOURCE' : '来源信息') + '</div>'
-        + '<p class="bd-desc" style="color:var(--muted);">'
+        + '<p class="bd-desc" style="color:var(--ink-3);">'
         + (IS_EN ? ('No embedded EPUB metadata found for this ' + srcExt + ' file.') : ('该 ' + srcExt + ' 源文件未包含内嵌简介与出版信息。'))
         + '</p></div>';
     }
