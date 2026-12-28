@@ -27,3 +27,7 @@ docker compose up -d --build
 
 1. 在本地先构建镜像：`docker build -t kindle-shelf:1.3.1 .`
 2. 在装有 `fnpack` 的飞牛 OS 上运行：`bash scripts/build-fpk.sh`
+
+## 爱发电地址，欢迎打赏
+
+https://ifdian.net/a/Kindleshelf
