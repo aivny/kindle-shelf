@@ -484,6 +484,223 @@
       .pager { font-size: 15px; }
       .pager a, .pager button, .pager .pager-disabled { padding: 7px 16px; font-size: 15px; }
     }
+
+    /* Book Detail Modal (E-ink friendly, fixed size, borderless V-chevron pager) */
+    .bd-backdrop {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(255, 255, 255, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 900;
+    }
+    body.dark .bd-backdrop { background: rgba(18, 18, 18, 0.9); }
+    .bd-backdrop.open { display: flex; }
+    .bd-card {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      height: 520px;
+      max-height: 76vh;
+      background: var(--surface);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .bd-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      z-index: 3;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 0;
+    }
+    .bd-close:focus { outline: none; }
+    @media (hover: hover) { .bd-close:hover { border-color: var(--ink); } }
+    .bd-close:active { border-color: var(--ink); }
+    .bd-body {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+    .bd-scroll {
+      width: 100%;
+      overflow-y: hidden;
+      padding: 18px 28px 22px 18px;
+      box-sizing: border-box;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .bd-scroll::-webkit-scrollbar { display: none; }
+    .bd-rail {
+      position: absolute;
+      top: 40px;
+      bottom: 4px;
+      right: 2px;
+      width: 24px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      background: transparent;
+      border: none;
+      padding: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .bd-rail.visible { display: flex; }
+    .bd-arrow {
+      width: 24px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      border-radius: 0;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      pointer-events: auto;
+    }
+    .bd-arrow:focus { outline: none; }
+    .bd-arrow:disabled { color: var(--muted); cursor: default; opacity: 0.24; }
+    .bd-arrow:hover:not(:disabled), .bd-arrow:active:not(:disabled) { background: transparent; color: var(--ink); }
+    .bd-top {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding-right: 28px;
+    }
+    .bd-cover {
+      width: 82px;
+      height: 123px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+      filter: grayscale(100%) contrast(1.05);
+      flex-shrink: 0;
+      background: var(--surface-soft);
+    }
+    .bd-head { flex: 1; min-width: 0; }
+    .bd-title {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin: 0 0 6px;
+      word-break: break-word;
+    }
+    .bd-author {
+      font-size: 13px;
+      color: var(--ink);
+      line-height: 1.4;
+      margin: 0 0 8px;
+    }
+    .bd-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .bd-tag {
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      padding: 1px 6px;
+      line-height: 1.4;
+    }
+    .bd-meta {
+      margin-top: 14px;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .bd-meta strong { color: var(--ink); font-weight: 600; }
+    .bd-section { margin-top: 12px; }
+    .bd-section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 0 0 4px;
+    }
+    .bd-comment {
+      font-size: 13px;
+      line-height: 1.55;
+      padding: 8px 10px;
+      border-left: 3px solid var(--ink);
+      background: var(--surface-soft);
+      margin: 0;
+    }
+    .bd-desc {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink);
+      margin: 0;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+    .bd-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .bd-size-note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.2;
+    }
+    .bd-download {
+      min-width: 124px;
+      height: 36px;
+      padding: 0 18px;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--surface);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border-radius: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-sizing: border-box;
+    }
+    .bd-download:focus { outline: none; }
+    .bd-download:active { opacity: 0.82; }
+    @media (min-width: 900px) {
+      .bd-card { max-width: 580px; height: 580px; max-height: 78vh; }
+      .bd-cover { width: 96px; height: 144px; }
+      .bd-title { font-size: 22px; }
+      .bd-desc { font-size: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -578,7 +795,7 @@
   <div class="list-area" id="k-list">
     {% if all_books %}
       {% for book in all_books %}
-        <a class="entry{% if enable_covers %} has-cover{% endif %}" href="/download/{{ book.id }}.{{ book.ext | lower }}" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
+        <a class="entry{% if enable_covers %} has-cover{% endif %}" href="/download/{{ book.id }}.{{ book.ext | lower }}" onclick="openBookDetail({{ book.id }});return false;" data-ssr-visible="{% if loop.index > (page - 1) * 8 and loop.index <= page * 8 %}1{% else %}0{% endif %}">
           <div class="entry-body">
             <div class="book-title">{{ book.title }}</div>
             <div class="book-author">{{ book.author }}</div>
@@ -724,6 +941,145 @@
   if (window.addEventListener) {
     window.addEventListener("resize", computePages);
   }
+})();
+</script>
+
+<div id="bd-backdrop" class="bd-backdrop" role="dialog" aria-modal="true" aria-labelledby="bd-title" onclick="if(event.target===this)closeBookDetail();">
+  <div class="bd-card">
+    <button type="button" class="bd-close" id="bd-close" onclick="closeBookDetail();" aria-label="{{ 'Close' if lang == 'en' else '关闭' }}" title="{{ 'Close' if lang == 'en' else '关闭' }}">×</button>
+    <div class="bd-body">
+      <div class="bd-scroll" id="bd-scroll"></div>
+      <div class="bd-rail" id="bd-pager">
+        <button type="button" class="bd-arrow" id="bd-up" onclick="scrollBookDetail(-1);" aria-label="{{ 'Page up' if lang == 'en' else '上一屏' }}" title="{{ 'Page up' if lang == 'en' else '上一屏' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></button>
+        <button type="button" class="bd-arrow" id="bd-down" onclick="scrollBookDetail(1);" aria-label="{{ 'Page down' if lang == 'en' else '下一屏' }}" title="{{ 'Page down' if lang == 'en' else '下一屏' }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+      </div>
+    </div>
+    <div class="bd-footer">
+      <div class="bd-size-note" id="bd-size-note"></div>
+      <a class="bd-download" id="bd-download-btn" href="#">{{ 'Download' if lang == 'en' else '下载' }}</a>
+    </div>
+  </div>
+</div>
+<script type="application/json" id="books-meta-json">{{ all_books | tojson | replace('</', '<\/') }}</script>
+<script>
+(function() {
+  var IS_EN = {{ 'true' if lang == 'en' else 'false' }};
+  var SHOW_COVERS = {{ 'true' if enable_covers else 'false' }};
+  var SHOW_COMMENTS = {{ 'true' if enable_comments else 'false' }};
+  var metaMap = {};
+  try {
+    var el = document.getElementById('books-meta-json');
+    var list = el ? JSON.parse(el.textContent || '[]') : [];
+    for (var i = 0; i < list.length; i++) {
+      metaMap[String(list[i].id)] = list[i];
+    }
+  } catch (e) {}
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtLang(code) {
+    if (!code) return '';
+    var c = String(code).toLowerCase();
+    if (c.indexOf('zh') === 0) return IS_EN ? 'Chinese' : '中文';
+    if (c.indexOf('en') === 0) return IS_EN ? 'English' : '英文';
+    return code;
+  }
+  function parseTags(raw) {
+    if (!raw) return [];
+    var parts = String(raw).split(/[,，]/);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var t = parts[i].trim();
+      if (t) out.push(t);
+    }
+    return out;
+  }
+  function syncPager() {
+    var sc = document.getElementById('bd-scroll');
+    var pager = document.getElementById('bd-pager');
+    var up = document.getElementById('bd-up');
+    var dn = document.getElementById('bd-down');
+    if (!sc || !pager || !up || !dn) return;
+    var overflow = sc.scrollHeight > sc.clientHeight + 2;
+    pager.classList.toggle('visible', overflow);
+    if (overflow) {
+      up.disabled = sc.scrollTop <= 1;
+      dn.disabled = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+    }
+  }
+  window.scrollBookDetail = function(dir) {
+    var sc = document.getElementById('bd-scroll');
+    if (!sc) return;
+    var step = Math.max(80, Math.floor(sc.clientHeight * 0.78));
+    sc.scrollTop = sc.scrollTop + dir * step;
+    syncPager();
+  };
+  window.openBookDetail = function(id) {
+    var b = metaMap[String(id)];
+    if (!b) return;
+    var metas = [];
+    if (b.publisher) metas.push((IS_EN ? 'Publisher: ' : '出版社：') + '<strong>' + escHtml(b.publisher) + '</strong>');
+    if (b.pub_date) metas.push((IS_EN ? 'Published: ' : '出版日期：') + '<strong>' + escHtml(b.pub_date) + '</strong>');
+    if (b.language) metas.push((IS_EN ? 'Language: ' : '语言：') + '<strong>' + escHtml(fmtLang(b.language)) + '</strong>');
+    if (b.isbn) metas.push('ISBN: <strong>' + escHtml(b.isbn) + '</strong>');
+    if (b.created_at) metas.push((IS_EN ? 'Added: ' : '收录：') + '<strong>' + escHtml(b.created_at) + '</strong>');
+
+    var html = '<div class="bd-top">';
+    if (SHOW_COVERS) {
+      html += '<img class="bd-cover" src="/cover/' + encodeURIComponent(String(b.id)) + '" alt="' + escHtml(b.title) + '" onerror="this.style.display=\'none\'">';
+    }
+    html += '<div class="bd-head"><h2 class="bd-title" id="bd-title">' + escHtml(b.title) + '</h2>'
+      + '<div class="bd-author">' + escHtml(b.author) + '</div>';
+    var tags = parseTags(b.tags);
+    if (tags.length) {
+      html += '<div class="bd-tags">';
+      for (var j = 0; j < tags.length; j++) {
+        html += '<span class="bd-tag">' + escHtml(tags[j]) + '</span>';
+      }
+      html += '</div>';
+    }
+    html += '</div></div>';
+    html += '<div class="bd-meta">';
+    for (var k = 0; k < metas.length; k++) {
+      html += '<span>' + metas[k] + '</span>';
+    }
+    html += '</div>';
+
+    if (SHOW_COMMENTS && b.comment) {
+      html += '<div class="bd-section"><div class="bd-section-label">' + (IS_EN ? 'NOTE' : '评语') + '</div>'
+        + '<p class="bd-comment">“' + escHtml(b.comment) + '”</p></div>';
+    }
+    if (b.description) {
+      html += '<div class="bd-section"><div class="bd-section-label">' + (IS_EN ? 'DESCRIPTION' : '简介') + '</div>'
+        + '<p class="bd-desc">' + escHtml(b.description) + '</p></div>';
+    } else if (!b.publisher && !b.pub_date && !b.isbn) {
+      var srcExt = escHtml(b.source_ext || b.ext || '');
+      html += '<div class="bd-section"><div class="bd-section-label">' + (IS_EN ? 'SOURCE' : '来源信息') + '</div>'
+        + '<p class="bd-desc" style="color:var(--muted);">'
+        + (IS_EN ? ('No embedded EPUB metadata found for this ' + srcExt + ' file.') : ('该 ' + srcExt + ' 源文件未包含内嵌简介与出版信息。'))
+        + '</p></div>';
+    }
+
+    var sc = document.getElementById('bd-scroll');
+    sc.innerHTML = html;
+    var dl = document.getElementById('bd-download-btn');
+    var ext = b.ext || 'MOBI';
+    dl.href = '/download/' + encodeURIComponent(String(b.id)) + '.' + encodeURIComponent(ext.toLowerCase());
+    dl.textContent = (IS_EN ? 'Download ' : '下载 ') + ext;
+    var sn = document.getElementById('bd-size-note');
+    if (sn) sn.textContent = b.size || '';
+    document.getElementById('bd-backdrop').classList.add('open');
+    sc.scrollTop = 0;
+    syncPager();
+  };
+  window.closeBookDetail = function() {
+    var bd = document.getElementById('bd-backdrop');
+    if (bd) bd.classList.remove('open');
+  };
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') window.closeBookDetail();
+  });
 })();
 </script>
 </body>

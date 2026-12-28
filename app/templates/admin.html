@@ -368,10 +368,7 @@
 </head>
 <body class="{% if theme == 'dark' %}dark{% endif %}">
 <div class="wrap">
-  <div class="masthead">
-    <div>
-      <h1>{{ site_name }} · {{ 'Admin' if lang == 'en' else '管理台' }}</h1>
-    </div>
+  <div class="masthead" style="justify-content:flex-end;">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       <form method="post" action="{{ base_prefix }}/admin/settings/lang" style="display:inline-flex;margin:0;">
         <input type="hidden" name="lang" value="{{ 'zh' if lang == 'en' else 'en' }}">
@@ -393,15 +390,14 @@
   <div id="batch-save-msg" class="notice" style="display:none;"></div>
 
   <div class="card">
-    <h2>{{ 'Site & Display Settings' if lang == 'en' else '站点与显示设置' }}</h2>
+    <h2>{{ 'Settings' if lang == 'en' else '设置' }}</h2>
     <div class="settings-grid">
       <div class="setting-item">
-        <label>{{ 'Site Title' if lang == 'en' else '自定义网站名称' }}</label>
+        <label>{{ 'Site Title' if lang == 'en' else '网站名称' }}</label>
         <form method="post" action="{{ base_prefix }}/admin/settings/site" class="setting-row">
           <input class="text-input" type="text" name="site_name" maxlength="30" value="{{ site_name }}" placeholder="{{ 'e.g. My Library' if lang == 'en' else '如：我的书架' }}">
           <button type="submit" class="btn">{{ 'Save' if lang == 'en' else '保存' }}</button>
         </form>
-        <p class="hint">{{ 'Synced across Admin, Kindle UI, and browser tab title.' if lang == 'en' else '同步显示在后台标题、Kindle 端标题和浏览器标签。' }}</p>
       </div>
 
       <div class="setting-item">
@@ -416,7 +412,6 @@
             <button type="submit" class="btn {% if enable_comments %}btn-light{% endif %}">{{ 'Off' if lang == 'en' else '关闭' }}</button>
           </form>
         </div>
-        <p class="hint">{{ 'Hide comments on Kindle to show more books per page.' if lang == 'en' else '关闭后 Kindle 端不显示评语，每页可显示更多书。' }}</p>
       </div>
       <div class="setting-item">
         <label>{{ 'Covers' if lang == 'en' else '封面' }}</label>
@@ -430,7 +425,6 @@
             <button type="submit" class="btn {% if enable_covers %}btn-light{% endif %}">{{ 'Off' if lang == 'en' else '关闭' }}</button>
           </form>
         </div>
-        <p class="hint">{{ 'Show uniform 2:3 grayscale covers on the right side.' if lang == 'en' else '开启后在 Kindle 端每本书右侧显示统一 2:3 灰阶封面（无渐变）。' }}</p>
       </div>
     </div>
   </div>
@@ -469,10 +463,10 @@
   </div>
 
   <div class="card">
-    <h2>{% if lang == 'en' %}Books ({{ total_count }}){% else %}图书列表（共 {{ total_count }} 本）{% endif %}</h2>
+    <h2>{% if lang == 'en' %}Books ({{ total_count }}){% else %}图书 ({{ total_count }}){% endif %}</h2>
     <div class="filter-bar">
       <div>
-        <input type="search" id="admin-search-input" class="text-input" placeholder="{{ 'Search title, author, tag, comment, or file...' if lang == 'en' else '搜索书名、作者、标签、评语或文件名（输入即筛选）' }}" oninput="filterAdminBooks(this.value)" style="width:100%;max-width:420px;">
+        <input type="search" id="admin-search-input" class="text-input" placeholder="{{ 'Search title, author, tag…' if lang == 'en' else '搜索书名、作者、标签…' }}" oninput="filterAdminBooks(this.value)" style="width:100%;max-width:420px;">
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;">
         <div>
@@ -552,7 +546,7 @@
                   {% endfor %}
                 </div>
                 <div class="tag-add-row">
-                  <input type="text" id="tag-in-{{ book.id }}" placeholder="{{ 'Add tag (Enter or +)' if lang == 'en' else '输入标签（回车或点+添加）' }}" onkeydown="if(event.key==='Enter'){event.preventDefault();addTagFromInput({{ book.id }});}">
+                  <input type="text" id="tag-in-{{ book.id }}" placeholder="{{ 'Add tag' if lang == 'en' else '添加标签' }}" onkeydown="if(event.key==='Enter'){event.preventDefault();addTagFromInput({{ book.id }});}">
                   <button type="button" class="btn btn-light" style="padding:3px 8px;font-size:12px;" onclick="addTagFromInput({{ book.id }})">+</button>
                 </div>
                 {% if all_tags %}
@@ -563,7 +557,7 @@
                 </div>
                 {% endif %}
                 {% if enable_comments %}
-                  <input class="edit-input" type="text" id="comment-in-{{ book.id }}" value="{{ book.comment }}" placeholder="{{ 'Comment (shown on Kindle)' if lang == 'en' else '评语（显示在 Kindle 端）' }}" maxlength="120" oninput="markDirty({{ book.id }})">
+                  <input class="edit-input" type="text" id="comment-in-{{ book.id }}" value="{{ book.comment }}" placeholder="{{ 'Comment' if lang == 'en' else '评语' }}" maxlength="120" oninput="markDirty({{ book.id }})">
                 {% endif %}
               </div>
             </td>
@@ -578,7 +572,7 @@
               {% elif book.status == 'converting' %}
                 <span class="badge b-conv">转换中</span>
               {% else %}
-                <span class="badge b-err">失败</span>
+                <span class="badge b-err">{{ 'Failed' if lang == 'en' else '失败' }}</span>
                 <div class="hint" style="color:var(--err-text);max-width:220px;word-break:break-all;">{{ book.error_msg }}</div>
               {% endif %}
             </td>
@@ -599,25 +593,29 @@
         </tbody>
       </table>
     </div>
-    <div id="admin-pager" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 2px 0;margin-top:0;font-size:13px;">
-      <form method="get" action="{{ base_prefix }}/admin" style="display:inline-flex;align-items:center;gap:6px;">
+    <div id="admin-pager" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;padding:12px 2px 0;margin-top:0;font-size:12px;white-space:nowrap;">
+      <form method="get" action="{{ base_prefix }}/admin" style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">
         <input type="hidden" name="sort" value="{{ sort }}">
         {% if selected_author %}<input type="hidden" name="author" value="{{ selected_author }}">{% endif %}
         {% if selected_tags %}<input type="hidden" name="tag" value="{{ selected_tags | join(',') }}">{% endif %}
-        <span>{{ 'Per page' if lang == 'en' else '每页' }}</span>
-        <select name="per_page" onchange="this.form.submit()" style="padding:3px 6px;border:1px solid var(--rule);background:var(--card);color:var(--ink);">
+        <span style="color:var(--muted);">{{ 'Per page' if lang == 'en' else '每页' }}</span>
+        <select name="per_page" onchange="this.form.submit()" style="padding:3px 5px;border:1px solid var(--border);background:var(--card);color:var(--ink);font-size:12px;">
           <option value="10" {% if per_page == 10 %}selected{% endif %}>{{ '10' if lang == 'en' else '10 本' }}</option>
           <option value="20" {% if per_page == 20 %}selected{% endif %}>{{ '20' if lang == 'en' else '20 本' }}</option>
           <option value="50" {% if per_page == 50 %}selected{% endif %}>{{ '50' if lang == 'en' else '50 本' }}</option>
         </select>
       </form>
-      <div style="display:inline-flex;align-items:center;gap:8px;">
+      <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
         {% if page > 1 %}
-          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page - 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Prev' if lang == 'en' else '上一页' }}</a>
+          <a class="btn btn-light" style="padding:4px 9px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page - 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Prev' if lang == 'en' else '上一页' }}</a>
+        {% else %}
+          <span class="btn btn-light" style="padding:4px 9px;font-size:12px;opacity:0.4;pointer-events:none;">{{ 'Prev' if lang == 'en' else '上一页' }}</span>
         {% endif %}
-        <span>{% if lang == 'en' %}Page {{ page }} / {{ total_pages }}{% else %}第 {{ page }} / {{ total_pages }} 页{% endif %}</span>
+        <span style="min-width:44px;text-align:center;color:var(--muted);">{{ page }} / {{ total_pages }}</span>
         {% if page < total_pages %}
-          <a class="btn btn-light" style="padding:4px 10px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page + 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Next' if lang == 'en' else '下一页' }}</a>
+          <a class="btn btn-light" style="padding:4px 9px;font-size:12px;" href="{{ base_prefix }}/admin?page={{ page + 1 }}&per_page={{ per_page }}&sort={{ sort }}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% if selected_tags %}&tag={{ selected_tags | join(',') | urlencode }}{% endif %}">{{ 'Next' if lang == 'en' else '下一页' }}</a>
+        {% else %}
+          <span class="btn btn-light" style="padding:4px 9px;font-size:12px;opacity:0.4;pointer-events:none;">{{ 'Next' if lang == 'en' else '下一页' }}</span>
         {% endif %}
       </div>
     </div>

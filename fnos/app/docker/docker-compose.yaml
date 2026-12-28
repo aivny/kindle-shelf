@@ -1,6 +1,6 @@
 services:
   kindle-shelf:
-    image: aivny/kindle-shelf:1.2.7
+    image: aivny/kindle-shelf:1.3.0
     container_name: kindle-shelf
     environment:
       - TZ=${TRIM_SYS_TIMEZONE:-Asia/Shanghai}

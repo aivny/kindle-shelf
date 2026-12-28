@@ -183,6 +183,9 @@ def init_db():
             conn.execute("ALTER TABLE books ADD COLUMN comment TEXT NOT NULL DEFAULT ''")
         if "tags" not in cols:
             conn.execute("ALTER TABLE books ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        for _col in ("description", "publisher", "pub_date", "language", "isbn"):
+            if _col not in cols:
+                conn.execute(f"ALTER TABLE books ADD COLUMN {_col} TEXT NOT NULL DEFAULT ''")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -289,6 +292,108 @@ def read_metadata_from_epub(epub_path: Path) -> tuple[str, str]:
     return title, author
 
 
+import html as _html_mod
+
+
+def _clean_html_text(raw: str) -> str:
+    if not raw:
+        return ""
+    txt = re.sub(r"<\s*br\s*/?\s*>", "\n", raw, flags=re.IGNORECASE)
+    txt = re.sub(r"</\s*(p|div|li|h[1-6])\s*>", "\n\n", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"<[^>]+>", "", txt)
+    txt = _html_mod.unescape(txt)
+    txt = txt.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [re.sub(r"[ \t\xa0]+", " ", ln).strip() for ln in txt.split("\n")]
+    out_lines: list[str] = []
+    blank = 0
+    for ln in lines:
+        if not ln:
+            blank += 1
+            if blank <= 1 and out_lines:
+                out_lines.append("")
+        else:
+            blank = 0
+            out_lines.append(ln)
+    return "\n".join(out_lines).strip()
+
+
+def _normalize_pub_date(raw: str) -> str:
+    s = (raw or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})", s)
+    if m:
+        return m.group(1)
+    m = re.match(r"^(\d{4}-\d{2})", s)
+    if m:
+        return m.group(1)
+    m = re.match(r"^(\d{4})", s)
+    if m:
+        return m.group(1)
+    return s[:16]
+
+
+def _extract_isbn(identifiers: list[str]) -> str:
+    for raw in identifiers:
+        val = (raw or "").strip()
+        if not val:
+            continue
+        cleaned = re.sub(r"^urn:isbn:", "", val, flags=re.IGNORECASE).strip()
+        digits = re.sub(r"[^0-9Xx]", "", cleaned)
+        if ("isbn" in val.lower() and len(digits) in (10, 13)) or len(digits) == 13 and (digits.startswith("978") or digits.startswith("979")):
+            return cleaned[:24]
+    return ""
+
+
+def read_epub_extra_metadata(epub_path: Path) -> dict[str, str]:
+    """Extract description, publisher, pub_date, language, and ISBN from EPUB OPF XML."""
+    extra = {
+        "description": "",
+        "publisher": "",
+        "pub_date": "",
+        "language": "",
+        "isbn": "",
+    }
+    if epub_path.suffix.lower() != ".epub" or not epub_path.exists():
+        return extra
+    try:
+        dc = "{http://purl.org/dc/elements/1.1/}"
+        with zipfile.ZipFile(epub_path, "r") as zf:
+            container_xml = zf.read("META-INF/container.xml")
+            c_root = ET.fromstring(container_xml)
+            rootfile = c_root.find(".//{*}rootfile")
+            if rootfile is None:
+                return extra
+            opf_path = rootfile.attrib.get("full-path", "")
+            if not opf_path or opf_path not in zf.namelist():
+                return extra
+            opf_root = ET.fromstring(zf.read(opf_path))
+
+            d_el = opf_root.find(f".//{dc}description")
+            if d_el is not None:
+                d_txt = "".join(d_el.itertext())
+                extra["description"] = _clean_html_text(d_txt)[:4000]
+
+            p_el = opf_root.find(f".//{dc}publisher")
+            if p_el is not None and p_el.text and p_el.text.strip():
+                extra["publisher"] = p_el.text.strip()[:120]
+
+            dt_el = opf_root.find(f".//{dc}date")
+            if dt_el is not None and dt_el.text and dt_el.text.strip():
+                extra["pub_date"] = _normalize_pub_date(dt_el.text)
+
+            l_el = opf_root.find(f".//{dc}language")
+            if l_el is not None and l_el.text and l_el.text.strip():
+                extra["language"] = l_el.text.strip()[:24]
+
+            id_els = opf_root.findall(f".//{dc}identifier")
+            id_vals = [el.text.strip() for el in id_els if el.text and el.text.strip()]
+            extra["isbn"] = _extract_isbn(id_vals)
+    except Exception:
+        pass
+    return extra
+
+
 def read_metadata(file_path: Path) -> tuple[str, str]:
     if file_path.suffix.lower() == ".epub":
         return read_metadata_from_epub(file_path)
@@ -376,6 +481,7 @@ def process_single_file(src_path: Path, original_name: str | None = None):
         return
     display_src = strip_stage_prefix(original_name or src_path.name)
     title, author = read_metadata(src_path)
+    extra_meta = read_epub_extra_metadata(src_path) if ext == ".epub" else {}
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     ini, sk = compute_author_sort(author)
 
@@ -383,10 +489,21 @@ def process_single_file(src_path: Path, original_name: str | None = None):
         conn = get_conn()
         cur = conn.execute(
             """
-            INSERT INTO books (title, author, author_initial, author_sort, source_name, source_ext, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'converting', ?)
+            INSERT INTO books (
+                title, author, author_initial, author_sort, source_name, source_ext,
+                description, publisher, pub_date, language, isbn, status, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'converting', ?)
             """,
-            (title, author, ini, sk, display_src, ext, now),
+            (
+                title, author, ini, sk, display_src, ext,
+                extra_meta.get("description", ""),
+                extra_meta.get("publisher", ""),
+                extra_meta.get("pub_date", ""),
+                extra_meta.get("language", ""),
+                extra_meta.get("isbn", ""),
+                now,
+            ),
         )
         book_id = cur.lastrowid
         conn.commit()
@@ -482,8 +599,50 @@ def ingest_watcher():
         time.sleep(SCAN_INTERVAL)
 
 
+def _backfill_epub_metadata():
+    try:
+        with db_lock:
+            conn = get_conn()
+            rows = conn.execute(
+                """
+                SELECT id, source_name, file_name FROM books
+                WHERE lower(source_ext) = '.epub'
+                  AND description = '' AND publisher = '' AND pub_date = '' AND language = '' AND isbn = ''
+                """
+            ).fetchall()
+            conn.close()
+        for r in rows:
+            cand = None
+            fn = r["file_name"] or ""
+            if fn and fn.lower().endswith(".epub") and (LIBRARY_DIR / fn).exists():
+                cand = LIBRARY_DIR / fn
+            elif r["source_name"]:
+                sp = LIBRARY_DIR / r["source_name"]
+                if sp.exists() and sp.suffix.lower() == ".epub":
+                    cand = sp
+            if not cand:
+                continue
+            extra = read_epub_extra_metadata(cand)
+            if any(extra.values()):
+                with db_lock:
+                    conn = get_conn()
+                    conn.execute(
+                        """
+                        UPDATE books
+                        SET description = ?, publisher = ?, pub_date = ?, language = ?, isbn = ?
+                        WHERE id = ?
+                        """,
+                        (extra["description"], extra["publisher"], extra["pub_date"], extra["language"], extra["isbn"], r["id"]),
+                    )
+                    conn.commit()
+                    conn.close()
+    except Exception as exc:
+        print(f"[backfill] error: {exc}", flush=True)
+
+
 @app.on_event("startup")
 def start_background_watcher():
+    threading.Thread(target=_backfill_epub_metadata, daemon=True).start()
     if DISABLE_WATCHER:
         return
     t = threading.Thread(target=ingest_watcher, daemon=True)
@@ -638,8 +797,14 @@ def kindle_home(
             "comment": r["comment"],
             "tags": r["tags"],
             "ext": Path(r["file_name"]).suffix.lstrip(".").upper() if r["file_name"] else TARGET_FORMAT.upper(),
+            "source_ext": (r["source_ext"] or "").lstrip(".").upper(),
             "size": human_size(r["file_size"]),
             "created_at": r["created_at"][:10],
+            "description": r["description"] or "",
+            "publisher": r["publisher"] or "",
+            "pub_date": r["pub_date"] or "",
+            "language": r["language"] or "",
+            "isbn": r["isbn"] or "",
         }
         for r in rows
     ]
@@ -657,8 +822,14 @@ def kindle_home(
             "comment": r["comment"],
             "tags": r["tags"],
             "ext": Path(r["file_name"]).suffix.lstrip(".").upper() if r["file_name"] else TARGET_FORMAT.upper(),
+            "source_ext": (r["source_ext"] or "").lstrip(".").upper(),
             "size": human_size(r["file_size"]),
             "created_at": r["created_at"][:10],
+            "description": r["description"] or "",
+            "publisher": r["publisher"] or "",
+            "pub_date": r["pub_date"] or "",
+            "language": r["language"] or "",
+            "isbn": r["isbn"] or "",
         }
         for r in all_rows
     ]
