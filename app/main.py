@@ -340,7 +340,7 @@ def _extract_isbn(identifiers: list[str]) -> str:
         val = (raw or "").strip()
         if not val:
             continue
-        cleaned = re.sub(r"^urn:isbn:", "", val, flags=re.IGNORECASE).strip()
+        cleaned = re.sub(r"^(?:urn:)?isbn:\s*", "", val, flags=re.IGNORECASE).strip()
         digits = re.sub(r"[^0-9Xx]", "", cleaned)
         if ("isbn" in val.lower() and len(digits) in (10, 13)) or len(digits) == 13 and (digits.startswith("978") or digits.startswith("979")):
             return cleaned[:24]
@@ -395,6 +395,101 @@ def read_epub_extra_metadata(epub_path: Path) -> dict[str, str]:
         pass
     return extra
 
+
+_EBOOK_META_KEY_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 ()/-]{1,24}?)\s{2,}:\s?(.*)$")
+
+
+def parse_ebook_meta_output(stdout: str) -> dict[str, str]:
+    """Parse Calibre `ebook-meta` stdout into description, publisher, pub_date, language, and isbn."""
+    extra = {
+        "description": "",
+        "publisher": "",
+        "pub_date": "",
+        "language": "",
+        "isbn": "",
+    }
+    if not stdout:
+        return extra
+
+    fields: dict[str, list[str]] = {}
+    current_key: str | None = None
+    for raw_line in stdout.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        m = _EBOOK_META_KEY_RE.match(raw_line)
+        if m:
+            key = m.group(1).strip().lower()
+            val = m.group(2)
+            current_key = key
+            fields.setdefault(key, []).append(val)
+        elif current_key == "comments":
+            fields.setdefault("comments", []).append(raw_line)
+
+    if fields.get("comments"):
+        extra["description"] = _clean_html_text("\n".join(fields["comments"]))[:4000]
+    if fields.get("publisher"):
+        pub = " ".join(s.strip() for s in fields["publisher"] if s.strip())
+        extra["publisher"] = pub[:120]
+    if fields.get("published"):
+        pub_dt = " ".join(s.strip() for s in fields["published"] if s.strip())
+        extra["pub_date"] = _normalize_pub_date(pub_dt)
+    if fields.get("languages"):
+        lang_raw = " ".join(s.strip() for s in fields["languages"] if s.strip())
+        first_lang = lang_raw.split(",")[0].strip() if lang_raw else ""
+        extra["language"] = first_lang[:24]
+    if fields.get("identifiers"):
+        id_raw = ", ".join(s.strip() for s in fields["identifiers"] if s.strip())
+        id_vals = [part.strip() for part in id_raw.split(",") if part.strip()]
+        extra["isbn"] = _extract_isbn(id_vals)
+    return extra
+
+
+def read_book_extra_metadata_via_calibre(file_path: Path) -> dict[str, str]:
+    """Extract metadata from MOBI/AZW3/EPUB/etc. using Calibre `ebook-meta` CLI."""
+    extra = {
+        "description": "",
+        "publisher": "",
+        "pub_date": "",
+        "language": "",
+        "isbn": "",
+    }
+    em = shutil.which("ebook-meta")
+    if not em or not file_path.exists():
+        return extra
+    try:
+        env = os.environ.copy()
+        env.setdefault("QT_QPA_PLATFORM", "offscreen")
+        res = subprocess.run(
+            [em, str(file_path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=env,
+        )
+        if res.returncode == 0 and res.stdout:
+            return parse_ebook_meta_output(res.stdout)
+    except Exception as exc:
+        print(f"[ebook-meta] error for {file_path.name}: {exc}", flush=True)
+    return extra
+
+
+def read_book_extra_metadata(file_path: Path) -> dict[str, str]:
+    """Extract description, publisher, pub_date, language, and ISBN from any supported ebook."""
+    ext = file_path.suffix.lower()
+    extra = {
+        "description": "",
+        "publisher": "",
+        "pub_date": "",
+        "language": "",
+        "isbn": "",
+    }
+    if ext == ".epub":
+        extra = read_epub_extra_metadata(file_path)
+    if ext in (".epub", ".mobi", ".azw3", ".azw", ".fb2", ".lit", ".prc", ".rtf", ".docx", ".pdf"):
+        if not any(extra.values()) or ext != ".epub":
+            via_calibre = read_book_extra_metadata_via_calibre(file_path)
+            for k in extra:
+                if not extra[k] and via_calibre.get(k):
+                    extra[k] = via_calibre[k]
+    return extra
 
 def read_metadata(file_path: Path) -> tuple[str, str]:
     if file_path.suffix.lower() == ".epub":
@@ -483,7 +578,7 @@ def process_single_file(src_path: Path, original_name: str | None = None):
         return
     display_src = strip_stage_prefix(original_name or src_path.name)
     title, author = read_metadata(src_path)
-    extra_meta = read_epub_extra_metadata(src_path) if ext == ".epub" else {}
+    extra_meta = read_book_extra_metadata(src_path)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     ini, sk = compute_author_sort(author)
 
@@ -608,7 +703,7 @@ def _backfill_epub_metadata():
             rows = conn.execute(
                 """
                 SELECT id, source_name, file_name FROM books
-                WHERE lower(source_ext) = '.epub'
+                WHERE status = 'ready'
                   AND description = '' AND publisher = '' AND pub_date = '' AND language = '' AND isbn = ''
                 """
             ).fetchall()
@@ -616,15 +711,15 @@ def _backfill_epub_metadata():
         for r in rows:
             cand = None
             fn = r["file_name"] or ""
-            if fn and fn.lower().endswith(".epub") and (LIBRARY_DIR / fn).exists():
+            if fn and (LIBRARY_DIR / fn).exists():
                 cand = LIBRARY_DIR / fn
             elif r["source_name"]:
                 sp = LIBRARY_DIR / r["source_name"]
-                if sp.exists() and sp.suffix.lower() == ".epub":
+                if sp.exists():
                     cand = sp
             if not cand:
                 continue
-            extra = read_epub_extra_metadata(cand)
+            extra = read_book_extra_metadata(cand)
             if any(extra.values()):
                 with db_lock:
                     conn = get_conn()
