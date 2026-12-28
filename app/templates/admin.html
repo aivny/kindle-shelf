@@ -578,11 +578,11 @@
                        style="width:58px;padding:3px 5px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;"
                        title="{{ 'Click Save Changes after editing' if lang == 'en' else '修改后点右上角「保存本页修改」统一保存' }}">
               </div>
-              <button type="button" id="cov-thumb-{{ book.id }}" class="admin-cover-thumb{% if not book.has_cover %} is-missing{% endif %}"
+              <button type="button" id="cov-thumb-{{ book.id }}" class="admin-cover-thumb{% if book.cover_missing %} is-missing{% endif %}"
                       onclick="triggerCoverUpload({{ book.id }})"
-                      title="{% if book.has_cover %}{{ 'Click to replace cover' if lang == 'en' else '点击更换封面' }}{% else %}{{ 'Click to upload cover' if lang == 'en' else '点击上传封面' }}{% endif %}">
-                {% if book.has_cover %}
-                  <img src="{{ base_prefix }}/cover/{{ book.id }}?v={{ book.cover_ver }}" alt="{{ book.title }}" loading="lazy">
+                      title="{% if not book.cover_missing %}{{ 'Click to replace cover' if lang == 'en' else '点击更换封面' }}{% else %}{{ 'Click to upload cover' if lang == 'en' else '点击上传封面' }}{% endif %}">
+                {% if not book.cover_missing %}
+                  <img src="{{ base_prefix }}/cover/{{ book.id }}{% if book.cover_ver %}?v={{ book.cover_ver }}{% endif %}" alt="{{ book.title }}" loading="lazy" onerror="var p=this.parentNode;if(p){p.className='admin-cover-thumb is-missing';p.title='{{ 'Click to upload cover' if lang == 'en' else '点击上传封面' }}';p.innerHTML='<span>{{ 'No cover' if lang == 'en' else '无封面' }}</span>';}">
                 {% else %}
                   <span>{{ 'No cover' if lang == 'en' else '无封面' }}</span>
                 {% endif %}

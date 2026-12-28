@@ -207,6 +207,7 @@ def init_db():
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('enable_covers', '1')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('site_name', 'Kindle Shelf')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'light')")
+        conn.execute("UPDATE books SET cover_ver = ? WHERE cover_ver = 0", (int(time.time()),))
         conn.commit()
         conn.close()
 
@@ -634,15 +635,16 @@ def process_single_file(src_path: Path, original_name: str | None = None):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     ini, sk = compute_author_sort(author)
 
+    init_cover_ver = int(time.time())
     with db_lock:
         conn = get_conn()
         cur = conn.execute(
             """
             INSERT INTO books (
                 title, author, author_initial, author_sort, source_name, source_ext,
-                description, publisher, pub_date, language, isbn, source_hash, meta_scanned, status, created_at
+                description, publisher, pub_date, language, isbn, source_hash, cover_ver, meta_scanned, status, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'converting', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'converting', ?)
             """,
             (
                 title, author, ini, sk, display_src, ext,
@@ -652,12 +654,15 @@ def process_single_file(src_path: Path, original_name: str | None = None):
                 extra_meta.get("language", ""),
                 extra_meta.get("isbn", ""),
                 src_hash,
+                init_cover_ver,
                 now,
             ),
         )
         book_id = cur.lastrowid
         conn.commit()
         conn.close()
+    # Guarantee a newly assigned (or reused) book_id never inherits a stale cover or .nocover marker
+    _cleanup_cover(book_id)
 
     converter_status["busy"] = True
     converter_status["current_file"] = display_src
@@ -691,6 +696,10 @@ def process_single_file(src_path: Path, original_name: str | None = None):
             )
             conn.commit()
             conn.close()
+        try:
+            get_or_extract_cover(book_id)
+        except Exception as _ce:
+            print(f"[cover] extract error book={book_id}: {_ce}", flush=True)
     except Exception as e:
         with db_lock:
             conn = get_conn()
@@ -1159,10 +1168,13 @@ def admin_home(
     def _book_has_cover(book_id: int) -> bool:
         return (COVERS_DIR / f"{book_id}.jpg").exists()
 
-    no_cover_count = sum(1 for r in rows if not _book_has_cover(r["id"]))
+    def _book_cover_missing(book_id: int) -> bool:
+        return (COVERS_DIR / f"{book_id}.nocover").exists() and not _book_has_cover(book_id)
+
+    no_cover_count = sum(1 for r in rows if _book_cover_missing(r["id"]))
     no_cover_only = bool(no_cover) and no_cover_count > 0
     if no_cover_only:
-        rows = [r for r in rows if not _book_has_cover(r["id"])]
+        rows = [r for r in rows if _book_cover_missing(r["id"])]
 
     # Compute dynamic tag filter facets from current filtered subset, keeping global all_tags order locked
     admin_global_order = {t["name"]: idx for idx, t in enumerate(all_tags)}
@@ -1204,6 +1216,7 @@ def admin_home(
             "tag_list": parse_tags(r["tags"] or ""),
             "created_at": r["created_at"],
             "has_cover": _book_has_cover(r["id"]),
+            "cover_missing": _book_cover_missing(r["id"]),
             "cover_ver": r["cover_ver"] or 0,
         })
     authors = [
@@ -1383,6 +1396,14 @@ def admin_edit(
                 if old_fp.exists():
                     shutil.move(str(old_fp), str(new_fp))
                 new_file_name = candidate_name
+            _cleanup_cover(target_id)
+            for _cext in (".jpg", ".nocover"):
+                _old_c = COVERS_DIR / f"{book_id}{_cext}"
+                if _old_c.exists():
+                    try:
+                        shutil.move(str(_old_c), str(COVERS_DIR / f"{target_id}{_cext}"))
+                    except OSError:
+                        pass
 
         clean_tags = "，".join(parse_tags(tags)) if tags is not None else None
         if comment is not None and clean_tags is not None:
@@ -1406,6 +1427,7 @@ def admin_edit(
                 (target_id, new_file_name, title.strip() or "未命名", new_author, ini, sk, book_id),
             )
         if target_id != book_id:
+            conn.execute("UPDATE books SET cover_ver = ? WHERE id = ?", (int(time.time()), target_id))
             sync_books_sequence(conn)
         conn.commit()
         conn.close()
@@ -1484,8 +1506,9 @@ async def admin_batch_edit(request: Request):
                         status_code=400,
                     )
 
-        # Phase 1: move changing IDs to unique negative temp IDs & temp filenames to avoid collisions/swaps
+        # Phase 1: move changing IDs to unique negative temp IDs & temp filenames (and covers) to avoid collisions/swaps
         file_moves = []  # (temp_path, final_path)
+        cover_moves = []  # (temp_cover, final_cover)
         for idx, it in enumerate(normalized):
             if it["old_id"] != it["new_id"]:
                 temp_id = -(1000000 + idx)
@@ -1504,6 +1527,12 @@ async def admin_batch_edit(request: Request):
                     it["final_file_name"] = final_fn
                 else:
                     it["final_file_name"] = ""
+                for _cext in (".jpg", ".nocover"):
+                    _old_c = COVERS_DIR / f"{it['old_id']}{_cext}"
+                    if _old_c.exists():
+                        _tmp_c = COVERS_DIR / f".tmp_cov_{uuid.uuid4().hex[:8]}_{it['new_id']}{_cext}"
+                        shutil.move(str(_old_c), str(_tmp_c))
+                        cover_moves.append((_tmp_c, COVERS_DIR / f"{it['new_id']}{_cext}"))
                 it["lookup_id"] = temp_id
             else:
                 it["final_file_name"] = existing_map[it["old_id"]]
@@ -1533,10 +1562,17 @@ async def admin_batch_edit(request: Request):
                     (it["new_id"], it["final_file_name"], it["title"], it["author"], ini, sk, it["lookup_id"]),
                 )
 
-        # Rename temp files to final destinations
+        # Rename temp files and temp cover files to final destinations
         for tmp_fp, final_fp in file_moves:
             if tmp_fp.exists():
                 shutil.move(str(tmp_fp), str(final_fp))
+        for _tmp_c, _final_c in cover_moves:
+            if _tmp_c.exists():
+                shutil.move(str(_tmp_c), str(_final_c))
+        _bump_ver = int(time.time())
+        for it in normalized:
+            if it["old_id"] != it["new_id"]:
+                conn.execute("UPDATE books SET cover_ver = ? WHERE id = ?", (_bump_ver, it["new_id"]))
 
         sync_books_sequence(conn)
         conn.commit()
@@ -1828,15 +1864,46 @@ async def admin_upload_cover(book_id: int, file: UploadFile = File(...)):
     })
 
 
+def _cleanup_orphan_covers() -> int:
+    """Remove any <id>.jpg / <id>.nocover files whose book id no longer exists in DB."""
+    removed = 0
+    try:
+        with db_lock:
+            conn = get_conn()
+            valid_ids = {str(r[0]) for r in conn.execute("SELECT id FROM books").fetchall()}
+            conn.close()
+        for fp in COVERS_DIR.iterdir():
+            if not fp.is_file():
+                continue
+            if fp.suffix in (".jpg", ".nocover") and fp.stem.isdigit() and fp.stem not in valid_ids:
+                try:
+                    fp.unlink()
+                    removed += 1
+                except OSError:
+                    pass
+    except Exception as exc:
+        print(f"[cover-cleanup] error: {exc}", flush=True)
+    if removed:
+        print(f"[cover-cleanup] removed {removed} orphan cover file(s)", flush=True)
+    return removed
+
+
+_cleanup_orphan_covers()
+
+
 @app.get("/cover/{book_id}")
-def serve_cover(book_id: int):
+def serve_cover(book_id: int, v: str = Query("")):
     cover_path = get_or_extract_cover(book_id)
     if not cover_path:
         raise HTTPException(status_code=404, detail="No cover")
+    # Only allow 1-year immutable caching when a non-zero version query param (?v=<ver>) is present.
+    # Legacy unversioned URLs (/cover/1) use a short cache so cleared/reused IDs never poison clients.
+    is_versioned = bool(v) and v != "0"
+    cache_hdr = "public, max-age=31536000, immutable" if is_versioned else "public, max-age=300"
     return FileResponse(
         cover_path,
         media_type="image/jpeg",
-        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+        headers={"Cache-Control": cache_hdr},
     )
 
 
