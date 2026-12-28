@@ -25,7 +25,7 @@ docker compose up -d --build
 
 ## 打包飞牛 OS `.fpk`（可选）
 
-1. 在本地先构建镜像：`docker build -t kindle-shelf:1.3.1 .`
+1. 在本地先构建镜像：`docker build -t kindle-shelf:1.3.2 .`
 2. 在装有 `fnpack` 的飞牛 OS 上运行：`bash scripts/build-fpk.sh`
 
 ## 爱发电地址，欢迎打赏

@@ -275,7 +275,7 @@
       letter-spacing: 0.01em;
     }
 
-    /* Uniform 2:3 grayscale covers on right side (no gradient, crisp border, identical size) */
+    /* Uniform 2:3 covers on right side (no gradient, crisp border, identical size) */
     a.entry.has-cover {
       display: flex;
       align-items: center;
@@ -307,7 +307,7 @@
       object-fit: cover;
       object-position: center;
       display: block;
-      filter: grayscale(100%) contrast(1.05);
+      filter: contrast(1.05);
     }
     .book-cover-fallback { display: none; }
     .book-cover-box.no-img .book-cover-img { display: none; }
@@ -596,7 +596,7 @@
       height: 123px;
       object-fit: cover;
       border: 1px solid var(--line);
-      filter: grayscale(100%) contrast(1.05);
+      filter: contrast(1.05);
       flex-shrink: 0;
       background: var(--surface-soft);
     }
