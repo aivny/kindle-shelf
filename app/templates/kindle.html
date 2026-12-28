@@ -970,12 +970,15 @@
   var SHOW_COMMENTS = {{ 'true' if enable_comments else 'false' }};
   var metaCache = {};
   var activeBookId = null;
+  window.mergeBookMetaList = function(list) {
+    if (!list || !list.length) return;
+    for (var pm = 0; pm < list.length; pm++) {
+      metaCache[String(list[pm].id)] = list[pm];
+    }
+  };
   try {
     var pageMetaEl = document.getElementById('page-books-meta-json');
-    var pageMetaList = pageMetaEl ? JSON.parse(pageMetaEl.textContent || '[]') : [];
-    for (var pm = 0; pm < pageMetaList.length; pm++) {
-      metaCache[String(pageMetaList[pm].id)] = pageMetaList[pm];
-    }
+    window.mergeBookMetaList(pageMetaEl ? JSON.parse(pageMetaEl.textContent || '[]') : []);
   } catch (e) {}
 
   function escHtml(s) {
@@ -1118,6 +1121,172 @@
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') window.closeBookDetail();
   });
+})();
+</script>
+<script type="application/json" id="prefetch-covers-json">{{ prefetch_covers | tojson }}</script>
+<script>
+(function () {
+  var prefetchedImgs = {};
+  var pageHtmlCache = {};
+
+  function prefetchCoverUrls(urls) {
+    if (!urls || !urls.length) return;
+    for (var i = 0; i < urls.length; i++) {
+      var u = urls[i];
+      if (!u || prefetchedImgs[u]) continue;
+      prefetchedImgs[u] = 1;
+      try {
+        var img = new Image();
+        img.src = u;
+      } catch (e) {}
+    }
+  }
+
+  function readJsonScript(id) {
+    try {
+      var el = document.getElementById(id);
+      return el ? JSON.parse(el.textContent || '[]') : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function getNextPageHref() {
+    var nxt = document.querySelector('#k-pager .pager-next a');
+    return nxt ? nxt.getAttribute('href') : '';
+  }
+
+  function prefetchPageHtml(href) {
+    if (!href || pageHtmlCache[href] || typeof XMLHttpRequest === 'undefined') return;
+    pageHtmlCache[href] = '__loading__';
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', href, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          pageHtmlCache[href] = xhr.responseText;
+        } else {
+          delete pageHtmlCache[href];
+        }
+      };
+      xhr.send();
+    } catch (e) {
+      delete pageHtmlCache[href];
+    }
+  }
+
+  function schedulePrefetch() {
+    var urls = readJsonScript('prefetch-covers-json');
+    var nextHref = getNextPageHref();
+    setTimeout(function () {
+      prefetchCoverUrls(urls);
+      if (nextHref) prefetchPageHtml(nextHref);
+    }, 400);
+  }
+
+  function swapShelfPage(htmlText, targetUrl, shouldPush) {
+    if (!window.DOMParser) return false;
+    var doc;
+    try {
+      doc = new DOMParser().parseFromString(htmlText, 'text/html');
+    } catch (e) {
+      return false;
+    }
+    var newList = doc.getElementById('k-list');
+    var newPager = doc.getElementById('k-pager');
+    var curList = document.getElementById('k-list');
+    var curPager = document.getElementById('k-pager');
+    if (!newList || !newPager || !curList || !curPager) return false;
+
+    curList.innerHTML = newList.innerHTML;
+    curPager.innerHTML = newPager.innerHTML;
+
+    var newMetaEl = doc.getElementById('page-books-meta-json');
+    var curMetaEl = document.getElementById('page-books-meta-json');
+    if (newMetaEl) {
+      if (curMetaEl) curMetaEl.textContent = newMetaEl.textContent || '[]';
+      try {
+        if (window.mergeBookMetaList) {
+          window.mergeBookMetaList(JSON.parse(newMetaEl.textContent || '[]'));
+        }
+      } catch (e) {}
+    }
+
+    var newPrefEl = doc.getElementById('prefetch-covers-json');
+    var curPrefEl = document.getElementById('prefetch-covers-json');
+    if (newPrefEl && curPrefEl) {
+      curPrefEl.textContent = newPrefEl.textContent || '[]';
+    }
+
+    if (shouldPush && window.history && window.history.pushState) {
+      try {
+        window.history.pushState({ ksShelf: 1, url: targetUrl }, '', targetUrl);
+      } catch (e) {}
+    }
+    if (window.scrollTo) window.scrollTo(0, 0);
+    schedulePrefetch();
+    return true;
+  }
+
+  function loadShelfPage(href, shouldPush) {
+    var cached = pageHtmlCache[href];
+    if (cached && cached !== '__loading__') {
+      if (swapShelfPage(cached, href, shouldPush)) return;
+    }
+    if (typeof XMLHttpRequest === 'undefined' || !window.DOMParser) {
+      window.location.href = href;
+      return;
+    }
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', href, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          pageHtmlCache[href] = xhr.responseText;
+          if (!swapShelfPage(xhr.responseText, href, shouldPush)) {
+            window.location.href = href;
+          }
+        } else {
+          window.location.href = href;
+        }
+      };
+      xhr.send();
+    } catch (e) {
+      window.location.href = href;
+    }
+  }
+
+  if (document.getElementById('k-list')) {
+    pageHtmlCache[window.location.pathname + window.location.search] = '';
+    schedulePrefetch();
+
+    document.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      var node = ev.target;
+      while (node && node !== document) {
+        if (node.tagName === 'A' && node.parentNode && node.parentNode.parentNode && node.parentNode.parentNode.id === 'k-pager') {
+          var href = node.getAttribute('href');
+          if (href && href.indexOf('/') === 0) {
+            ev.preventDefault();
+            loadShelfPage(href, true);
+          }
+          return;
+        }
+        node = node.parentNode;
+      }
+    });
+
+    if (window.addEventListener && window.history && window.history.pushState) {
+      window.addEventListener('popstate', function () {
+        var u = window.location.pathname + window.location.search;
+        if (document.getElementById('k-list')) {
+          loadShelfPage(u, false);
+        }
+      });
+    }
+  }
 })();
 </script>
 </body>

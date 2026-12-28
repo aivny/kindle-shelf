@@ -918,6 +918,20 @@ def kindle_home(
     }
 
     total_pages = max(1, (total + per_page - 1) // per_page)
+    enable_covers_flag = get_setting("enable_covers", "1") == "1"
+    prefetch_covers: list[str] = []
+    if enable_covers_flag and active_tab == "shelf" and total_pages > 1:
+        adj_pages = [p for p in (page + 1, page + 2, page - 1) if 1 <= p <= total_pages]
+        seen_cov: set[int] = set()
+        for ap in adj_pages:
+            ao = (ap - 1) * per_page
+            for ar in all_rows[ao:ao + per_page]:
+                aid = ar["id"]
+                if aid in seen_cov:
+                    continue
+                seen_cov.add(aid)
+                cv = ar["cover_ver"] or 0
+                prefetch_covers.append(f"/cover/{aid}?v={cv}" if cv else f"/cover/{aid}")
     books = [
         {
             "id": r["id"],
@@ -959,9 +973,10 @@ def kindle_home(
             "filter_open": (f == "1") or bool(q_strip or author_strip or selected_tags),
             "total": total,
             "total_pages": total_pages,
+            "prefetch_covers": prefetch_covers,
             "target_format": TARGET_FORMAT.upper(),
             "enable_comments": get_setting("enable_comments", "1") == "1",
-            "enable_covers": get_setting("enable_covers", "1") == "1",
+            "enable_covers": enable_covers_flag,
             "site_name": get_setting("site_name", "Kindle Shelf"),
             "theme": get_setting("theme", "light"),
             "lang": get_setting("lang", "zh"),
