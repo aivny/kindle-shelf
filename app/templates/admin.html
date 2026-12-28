@@ -353,6 +353,26 @@
     border: 1px dashed var(--border); background: transparent; color: var(--muted); cursor: pointer;
   }
   .tag-suggest button:hover { border-color: var(--ink); color: var(--ink); }
+  .admin-cover-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 74px;
+    height: 111px;
+    margin-top: 8px;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: var(--soft);
+    color: var(--muted);
+    cursor: pointer;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .admin-cover-thumb:hover { border-color: var(--ink); color: var(--ink); }
+  .admin-cover-thumb.is-missing { border-style: dashed; }
+  .admin-cover-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .save-float-btn {
     position: fixed;
     right: 20px;
@@ -558,6 +578,15 @@
                        style="width:58px;padding:3px 5px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;"
                        title="{{ 'Click Save Changes after editing' if lang == 'en' else '修改后点右上角「保存本页修改」统一保存' }}">
               </div>
+              <button type="button" id="cov-thumb-{{ book.id }}" class="admin-cover-thumb{% if not book.has_cover %} is-missing{% endif %}"
+                      onclick="triggerCoverUpload({{ book.id }})"
+                      title="{% if book.has_cover %}{{ 'Click to replace cover' if lang == 'en' else '点击更换封面' }}{% else %}{{ 'Click to upload cover' if lang == 'en' else '点击上传封面' }}{% endif %}">
+                {% if book.has_cover %}
+                  <img src="{{ base_prefix }}/cover/{{ book.id }}?v={{ book.cover_ver }}" alt="{{ book.title }}" loading="lazy">
+                {% else %}
+                  <span>{{ 'No cover' if lang == 'en' else '无封面' }}</span>
+                {% endif %}
+              </button>
             </td>
             <td>
               <div class="edit-row-box" data-book-id="{{ book.id }}">
@@ -607,7 +636,6 @@
                 {% if book.status == 'ready' %}
                   <a class="icon-act-btn" href="/download/{{ book.id }}.{{ target_format | lower }}" title="{{ 'Download' if lang == 'en' else '下载' }}" aria-label="{{ 'Download' if lang == 'en' else '下载' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
                 {% endif %}
-                <button type="button" id="cov-btn-{{ book.id }}" class="icon-act-btn{% if not book.has_cover %} is-missing{% endif %}" onclick="triggerCoverUpload({{ book.id }})" title="{% if book.has_cover %}{{ 'Replace cover' if lang == 'en' else '更换封面' }}{% else %}{{ 'Upload cover (missing)' if lang == 'en' else '上传封面（当前缺封面）' }}{% endif %}" aria-label="{{ 'Upload cover' if lang == 'en' else '上传封面' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
                 <form method="post" action="{{ base_prefix }}/admin/delete/{{ book.id }}" style="display:inline-flex;margin:0;" onsubmit="return confirm('{{ 'Delete this book?' if lang == 'en' else '确认删除这本书吗？' }}');">
                   <button class="icon-act-btn is-del" type="submit" title="{{ 'Delete' if lang == 'en' else '删除' }}" aria-label="{{ 'Delete' if lang == 'en' else '删除' }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
                 </form>
@@ -1119,7 +1147,7 @@
         }
         var fd = new FormData();
         fd.append('file', f);
-        var btn = document.getElementById('cov-btn-' + tid);
+        var btn = document.getElementById('cov-thumb-' + tid);
         if (btn) btn.disabled = true;
         var xhr = new XMLHttpRequest();
         xhr.open('POST', BASE_PREFIX + '/admin/book/' + encodeURIComponent(tid) + '/cover', true);
@@ -1129,9 +1157,19 @@
           var res = {};
           try { res = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
           if (xhr.status >= 200 && xhr.status < 300 && res.ok) {
-            if (btn) {
-              btn.classList.remove('is-missing');
-              btn.title = LANG === 'en' ? 'Replace cover' : '更换封面';
+            var thumb = document.getElementById('cov-thumb-' + tid);
+            if (thumb) {
+              thumb.classList.remove('is-missing');
+              thumb.title = LANG === 'en' ? 'Click to replace cover' : '点击更换封面';
+              var ver = res.cover_ver || Date.now();
+              var img = thumb.querySelector('img');
+              if (!img) {
+                thumb.innerHTML = '';
+                img = document.createElement('img');
+                img.alt = '';
+                thumb.appendChild(img);
+              }
+              img.src = BASE_PREFIX + '/cover/' + encodeURIComponent(tid) + '?v=' + ver;
             }
             showBatchMsg(res.msg || (LANG === 'en' ? 'Cover updated' : '已更新封面'), false);
           } else {
