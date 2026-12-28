@@ -736,17 +736,18 @@
     </div>
 
     {% if active_tab == 'shelf' %}
-    <form class="controls{% if not (q or selected_author or selected_tags) %} collapsed{% endif %}" method="get" action="/" id="filter-form">
+    <form class="controls{% if not filter_open %} collapsed{% endif %}" method="get" action="/" id="filter-form">
       <input type="hidden" name="tab" value="shelf">
+      <input type="hidden" name="f" value="1">
       {% for st in selected_tags %}<input type="hidden" name="tag" value="{{ st }}">{% endfor %}
       <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="{{ 'Search title or author…' if lang == 'en' else '搜索书名或作者…' }}" enterkeyhint="search">
 
       {% if shelf_tags %}
       <div class="tag-row">
-        <a class="tag-pill {% if not selected_tags %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'All' if lang == 'en' else '全部' }} ({{ stats.total_books }})</a>
+        <a class="tag-pill {% if not selected_tags %}active{% endif %}" href="/?tab=shelf&f=1&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ 'All' if lang == 'en' else '全部' }} ({{ stats.total_books }})</a>
         {% for t in shelf_tags %}
           {% set is_sel = t.name in selected_tags %}
-          <a class="tag-pill {% if is_sel %}active{% endif %}" href="/?tab=shelf&sort={{ sort }}{% for st in selected_tags %}{% if st != t.name %}&tag={{ st | urlencode }}{% endif %}{% endfor %}{% if not is_sel %}&tag={{ t.name | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }}){% if is_sel %} ×{% endif %}</a>
+          <a class="tag-pill {% if is_sel %}active{% endif %}" href="/?tab=shelf&f=1&sort={{ sort }}{% for st in selected_tags %}{% if st != t.name %}&tag={{ st | urlencode }}{% endif %}{% endfor %}{% if not is_sel %}&tag={{ t.name | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}">{{ t.name }} ({{ t.count }}){% if is_sel %} ×{% endif %}</a>
         {% endfor %}
       </div>
       {% endif %}
@@ -837,7 +838,7 @@
     <div class="pager" id="k-pager">
       <div class="pager-cell pager-prev">
         {% if total_pages > 1 and page > 1 %}
-          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Prev' if lang == 'en' else '上一页' }}</a>
+          <a href="/?page={{ page - 1 }}&sort={{ sort }}{% if filter_open %}&f=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Prev' if lang == 'en' else '上一页' }}</a>
         {% else %}
           <span class="pager-disabled" aria-disabled="true">{{ 'Prev' if lang == 'en' else '上一页' }}</span>
         {% endif %}
@@ -847,7 +848,7 @@
       </div>
       <div class="pager-cell pager-next">
         {% if total_pages > 1 and page < total_pages %}
-          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Next' if lang == 'en' else '下一页' }}</a>
+          <a href="/?page={{ page + 1 }}&sort={{ sort }}{% if filter_open %}&f=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if selected_author %}&author={{ selected_author | urlencode }}{% endif %}{% for st in selected_tags %}&tag={{ st | urlencode }}{% endfor %}">{{ 'Next' if lang == 'en' else '下一页' }}</a>
         {% else %}
           <span class="pager-disabled" aria-disabled="true">{{ 'Next' if lang == 'en' else '下一页' }}</span>
         {% endif %}
@@ -912,12 +913,31 @@
 
   var filterBtn = document.getElementById("filter-toggle-btn");
   var filterForm = document.getElementById("filter-form");
+  function syncFilterUrl(isOpen) {
+    if (!window.history || !window.history.replaceState) return;
+    try {
+      var u = window.location.pathname + window.location.search;
+      if (isOpen) {
+        if (!/[?&]f=1(?:&|$)/.test(u)) {
+          u += (u.indexOf("?") === -1 ? "?" : "&") + "f=1";
+          window.history.replaceState(null, "", u);
+        }
+      } else {
+        u = u.replace(/([?&])f=1(&|$)/, function (_, p1, p2) {
+          return p2 === "&" ? p1 : "";
+        });
+        window.history.replaceState(null, "", u || "/");
+      }
+    } catch (e) {}
+  }
   if (filterBtn && filterForm) {
     filterBtn.onclick = function () {
       if (filterForm.className.indexOf("collapsed") !== -1) {
         filterForm.className = "controls";
+        syncFilterUrl(true);
       } else {
         filterForm.className = "controls collapsed";
+        syncFilterUrl(false);
       }
     };
   }
@@ -940,6 +960,7 @@
     </div>
   </div>
 </div>
+<script type="application/json" id="page-books-meta-json">{{ books | tojson | replace('</', '<\/') }}</script>
 <script>
 (function() {
   var IS_EN = {{ 'true' if lang == 'en' else 'false' }};
@@ -947,6 +968,13 @@
   var SHOW_COMMENTS = {{ 'true' if enable_comments else 'false' }};
   var metaCache = {};
   var activeBookId = null;
+  try {
+    var pageMetaEl = document.getElementById('page-books-meta-json');
+    var pageMetaList = pageMetaEl ? JSON.parse(pageMetaEl.textContent || '[]') : [];
+    for (var pm = 0; pm < pageMetaList.length; pm++) {
+      metaCache[String(pageMetaList[pm].id)] = pageMetaList[pm];
+    }
+  } catch (e) {}
 
   function escHtml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

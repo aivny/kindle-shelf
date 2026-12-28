@@ -765,6 +765,7 @@ def kindle_home(
     sort: str = Query("newest"),
     page: int = Query(1, ge=1),
     ps: int = Query(0, ge=0, le=50),
+    f: str = Query(""),
 ):
     raw_cookie_ps = request.cookies.get("ks_ps", "")
     cookie_ps = int(raw_cookie_ps) if raw_cookie_ps.isdigit() else 0
@@ -859,7 +860,20 @@ def kindle_home(
         offset = (page - 1) * per_page
     rows = all_rows[offset:offset + per_page]
 
-    # Step 4: Compute dynamic shelf tag facets from current filtered subset (hide 0-intersection tags, update live counts)
+    # Step 4: Compute stable global tag order from full library so tags never jump position when selected
+    global_tag_counts: dict[str, int] = {}
+    for sr in stats_rows:
+        gb_tags = set(parse_tags(sr["tags"] or ""))
+        if not gb_tags:
+            gb_tags.add("未分类")
+        for t in gb_tags:
+            global_tag_counts[t] = global_tag_counts.get(t, 0) + 1
+    global_tag_order = {
+        name: idx
+        for idx, (name, _) in enumerate(sorted(global_tag_counts.items(), key=lambda x: (-x[1], x[0])))
+    }
+
+    # Compute dynamic counts from current filtered subset, but preserve global_tag_order
     facet_tag_counts: dict[str, int] = {}
     for r in all_rows:
         b_tags = set(parse_tags(r["tags"] or ""))
@@ -873,7 +887,7 @@ def kindle_home(
             facet_tag_counts[st] = 0
     shelf_tags = [
         {"name": k, "count": v}
-        for k, v in sorted(facet_tag_counts.items(), key=lambda x: (-x[1], x[0]))
+        for k, v in sorted(facet_tag_counts.items(), key=lambda x: (global_tag_order.get(x[0], 10**9), -x[1], x[0]))
     ]
 
     # Compute library stats & tag counts
@@ -915,7 +929,12 @@ def kindle_home(
             "ext": Path(r["file_name"]).suffix.lstrip(".").upper() if r["file_name"] else TARGET_FORMAT.upper(),
             "source_ext": (r["source_ext"] or "").lstrip(".").upper(),
             "size": human_size(r["file_size"]),
-            "created_at": r["created_at"][:10],
+            "created_at": (r["created_at"] or "")[:10],
+            "description": r["description"] or "",
+            "publisher": r["publisher"] or "",
+            "pub_date": r["pub_date"] or "",
+            "language": r["language"] or "",
+            "isbn": r["isbn"] or "",
             "cover_ver": r["cover_ver"] or 0,
         }
         for r in rows
@@ -937,6 +956,7 @@ def kindle_home(
             "page": page,
             "per_page": per_page,
             "has_ps_pref": has_ps_pref,
+            "filter_open": (f == "1") or bool(q_strip or author_strip or selected_tags),
             "total": total,
             "total_pages": total_pages,
             "target_format": TARGET_FORMAT.upper(),
